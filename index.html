@@ -31,7 +31,7 @@
   .chip[aria-pressed="true"] { background: #e6edf3; color: #0b0f14; border-color: #e6edf3; font-weight: 600; }
   .chip .n { opacity: .7; margin-left: 4px; font-variant-numeric: tabular-nums; }
   .mapwrap { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: #05080c; height: min(62vh, 560px); min-height: 320px; }
-  #globe { display: block; width: 100%; height: 100%; touch-action: none; }
+  #globe { display: block; width: 100%; height: 100%; }
   .mapbtns { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .mapbtns button { border: 1px solid var(--line); background: rgba(18,24,33,.88); color: var(--text); border-radius: 10px; padding: 9px 12px; cursor: pointer; min-height: 40px; }
   .maphint { position: absolute; left: 10px; bottom: 8px; color: var(--muted); font-size: 11px; background: rgba(5,8,12,.6); padding: 3px 7px; border-radius: 8px; pointer-events: none; }
@@ -182,7 +182,15 @@
   .hudnotice[hidden] { display: none; }
   .trafficnote { color: #a5f3fc; }
   .mapwrap { box-shadow: inset 0 0 0 1px rgba(56,189,248,.28), 0 0 24px rgba(14,116,144,.18); }
+  #globe, #globe.maplibregl-map { display: block; width: 100%; height: 100%; }
+  .mapmarker { width: 44px; height: 44px; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; padding: 0; cursor: pointer; }
+  .mapmarker span { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 800 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 0 0 2px rgba(11,15,20,.85); }
+  .mapmarker.fail span { width: 16px; height: 16px; background: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.9), 0 0 0 2px #7f1d1d; }
+  .mapmarker.route span { background: #14b8a6; color: #04201c; }
+  .mapmarker.route.done span { background: #22c55e; color: #05200e; }
+  .maplibregl-ctrl-bottom-right { bottom: 28px; }
 </style>
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 </head>
 <body>
 <header>
@@ -200,13 +208,13 @@
     <div class="chips mapdays" id="mapDays" role="group" aria-label="show route day on map"></div>
     <div class="chips" id="chips" role="group" aria-label="filters"></div>
     <div class="mapwrap" id="mapwrap">
-      <canvas id="globe"></canvas>
+      <div id="globe" role="application" aria-label="dark navigation map"></div>
       <div class="mapbtns">
         <button id="btnResetView" type="button">Reset View</button>
       </div>
       <div class="hudnotice" id="hudNotice" hidden></div>
-      <div class="maphint">drag to pan · pinch to zoom · tap a pin · © OpenStreetMap</div>
-      <div class="fallback" id="globeFallback" hidden>tactical map couldn't load (needs internet for Three.js, or WebGL). The pin list below still works.</div>
+      <div class="maphint">drag to pan · pinch to zoom · tap a pin</div>
+      <div class="fallback" id="globeFallback" hidden>map couldn't load (needs internet for MapLibre, or WebGL). The pin list below still works.</div>
     </div>
     <div class="maplegend" id="mapLegend"></div>
     <div class="pinlist" id="pinlist" aria-label="visible failures"></div>
@@ -227,7 +235,7 @@
         <label>WORKPLACE<input id="anchorWORKPLACE" type="text" autocomplete="off" placeholder="address or lat, lng"></label>
         <label>WORK_BASE<input id="anchorWORK_BASE" type="text" autocomplete="off" placeholder="address or lat, lng"></label>
         <div class="row"><button class="btn primary" type="button" id="anchorSave">Save Anchors</button><button class="btn" type="button" id="anchorClear">Clear</button></div>
-        <label>Live Traffic API Key (TomTom)<input id="trafficKey" type="password" autocomplete="off" placeholder="paste a free TomTom key"></label>
+        <label>TomTom Traffic API Key (Optional)<input id="trafficKey" type="password" autocomplete="off" placeholder="paste a free TomTom key"></label>
         <p class="muted small trafficnote" id="trafficNote">optional. saved only in this browser's localStorage, never in this file. get a free key at developer.tomtom.com, then tap Traffic on the map.</p>
         <div class="row"><button class="btn primary" type="button" id="trafficSave">Save Traffic Key</button><button class="btn" type="button" id="trafficClear">Clear Key</button></div>
       </div>
@@ -270,7 +278,7 @@
 </div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 // === SUNDAY SCAN DATA START ===
 // Update only these two arrays (and SCAN_INFO) each Sunday, then regenerate index.html.
@@ -1999,37 +2007,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
   }
 
-  // ---------- tactical table map ----------
+  // ---------- MapLibre dark navigation map ----------
   const globe = { ready: false, applyFilter() {}, resize() {} };
   function initGlobe() {
-    const canvas = document.getElementById('globe');
+    const container = document.getElementById('globe');
     const fallback = document.getElementById('globeFallback');
     const hudNotice = document.getElementById('hudNotice');
-    if (!window.THREE) { fallback.hidden = false; return; }
-    let renderer;
-    try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false }); }
-    catch (e) { fallback.hidden = false; return; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.setClearColor(0x05080c, 1);
-
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(42, 1, 0.4, 800);
-    const table = new THREE.Group();
-    scene.add(table);
-    scene.add(new THREE.AmbientLight(0x88ccee, 0.85));
-
-    const ORIGIN = { lat: 30.2672, lng: -97.7431 };
-    const KM_LAT = 110.574;
-    const KM_LNG = 111.320 * Math.cos(ORIGIN.lat * Math.PI / 180);
-    const BBOX = { minLat: 29.28, maxLat: 31.18, minLng: -98.78, maxLng: -97.28 };
-    function xz(lat, lng) {
-      return { x: (lng - ORIGIN.lng) * KM_LNG, z: -(lat - ORIGIN.lat) * KM_LAT };
-    }
-    function tableSize() {
-      const sw = xz(BBOX.minLat, BBOX.minLng), ne = xz(BBOX.maxLat, BBOX.maxLng);
-      return { minX: sw.x, maxX: ne.x, minZ: ne.z, maxZ: sw.z, w: ne.x - sw.x, d: sw.z - ne.z };
-    }
-    const TS = tableSize();
+    if (!window.maplibregl) { fallback.hidden = false; return; }
 
     function showHud(msg) {
       if (!hudNotice) return;
@@ -2037,910 +2021,293 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       hudNotice.textContent = msg || '';
     }
 
-    // base canvas: guaranteed offline tactical layer, optional dark tiles on top
-    const TW = 2048, TH = 2048;
-    const baseCanvas = document.createElement('canvas');
-    baseCanvas.width = TW; baseCanvas.height = TH;
-    const bctx = baseCanvas.getContext('2d');
-    function llToPx(lat, lng) {
-      return [
-        (lng - BBOX.minLng) / (BBOX.maxLng - BBOX.minLng) * TW,
-        (BBOX.maxLat - lat) / (BBOX.maxLat - BBOX.minLat) * TH
-      ];
-    }
-    function drawGrid() {
-      const g = bctx.createLinearGradient(0, 0, 0, TH);
-      g.addColorStop(0, '#071018'); g.addColorStop(0.5, '#0a1824'); g.addColorStop(1, '#071018');
-      bctx.fillStyle = g; bctx.fillRect(0, 0, TW, TH);
-      bctx.strokeStyle = 'rgba(56,189,248,0.10)';
-      bctx.lineWidth = 1;
-      for (let i = 0; i <= 24; i++) {
-        const x = i / 24 * TW, y = i / 24 * TH;
-        bctx.beginPath(); bctx.moveTo(x, 0); bctx.lineTo(x, TH); bctx.stroke();
-        bctx.beginPath(); bctx.moveTo(0, y); bctx.lineTo(TW, y); bctx.stroke();
-      }
-      bctx.strokeStyle = 'rgba(56,189,248,0.22)';
-      bctx.lineWidth = 1.4;
-      for (let r = 80; r < 980; r += 90) {
-        bctx.beginPath(); bctx.arc(TW * 0.52, TH * 0.48, r, 0, Math.PI * 2); bctx.stroke();
-      }
-    }
-    function drawVectorOverlay() {
-      function strokeSegs(segs, color, width) {
-        bctx.strokeStyle = color; bctx.lineWidth = width; bctx.lineJoin = 'round'; bctx.lineCap = 'round';
-        (segs || []).forEach(seg => {
-          if (!seg || seg.length < 2) return;
-          bctx.beginPath();
-          seg.forEach((p, i) => {
-            const [x, y] = llToPx(p[1], p[0]);
-            if (i === 0) bctx.moveTo(x, y); else bctx.lineTo(x, y);
-          });
-          bctx.stroke();
-        });
-      }
-      (GEO_DATA.lakes || []).forEach(ring => {
-        if (!ring || ring.length < 3) return;
-        bctx.beginPath();
-        ring.forEach((p, i) => {
-          const [x, y] = llToPx(p[1], p[0]);
-          if (i === 0) bctx.moveTo(x, y); else bctx.lineTo(x, y);
-        });
-        bctx.closePath();
-        bctx.fillStyle = 'rgba(14, 80, 120, 0.55)';
-        bctx.fill();
-        bctx.strokeStyle = 'rgba(56,189,248,0.35)';
-        bctx.lineWidth = 1;
-        bctx.stroke();
+    let map;
+    try {
+      map = new maplibregl.Map({
+        container: container,
+        style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+        center: [-97.7431, 30.2672],
+        zoom: 10.4,
+        pitch: 45,
+        bearing: -18,
+        maxPitch: 60,
+        attributionControl: true
       });
-      strokeSegs(GEO_DATA.river, 'rgba(56,189,248,0.35)', 1);
-      (GEO_DATA.creeks || []).forEach(seg => strokeSegs([seg], 'rgba(56,189,248,0.28)', 1));
+    } catch (e) {
+      fallback.hidden = false;
+      return;
     }
-    function drawOfflineBase() { drawGrid(); drawVectorOverlay(); }
-    drawOfflineBase();
-    const baseTex = new THREE.CanvasTexture(baseCanvas);
-    baseTex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-    const tableMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(TS.w, TS.d),
-      new THREE.MeshBasicMaterial({ map: baseTex })
-    );
-    tableMesh.rotation.x = -Math.PI / 2;
-    tableMesh.position.set((TS.minX + TS.maxX) / 2, 0, (TS.minZ + TS.maxZ) / 2);
-    table.add(tableMesh);
+    map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true }), 'bottom-right');
 
-    const trafficCanvas = document.createElement('canvas');
-    trafficCanvas.width = TW; trafficCanvas.height = TH;
-    const tctx = trafficCanvas.getContext('2d');
-    const trafficTex = new THREE.CanvasTexture(trafficCanvas);
-    const trafficMesh = new THREE.Mesh(
-      new THREE.PlaneGeometry(TS.w, TS.d),
-      new THREE.MeshBasicMaterial({ map: trafficTex, transparent: true, opacity: 0.92, depthWrite: false })
-    );
-    trafficMesh.rotation.x = -Math.PI / 2;
-    trafficMesh.position.copy(tableMesh.position);
-    trafficMesh.position.y = 0.04;
-    trafficMesh.visible = false;
-    table.add(trafficMesh);
-
-    // cyan HUD frame, ticks, radar rings
-    const hud = new THREE.Group();
-    table.add(hud);
-    function addLine(pts, color, opacity) {
-      const g = new THREE.BufferGeometry().setFromPoints(pts);
-      const m = new THREE.LineBasicMaterial({ color: color, transparent: opacity < 1, opacity: opacity });
-      const line = new THREE.Line(g, m);
-      hud.add(line);
-      return line;
-    }
-    const yHud = 0.08;
-    addLine([
-      new THREE.Vector3(TS.minX, yHud, TS.minZ), new THREE.Vector3(TS.maxX, yHud, TS.minZ),
-      new THREE.Vector3(TS.maxX, yHud, TS.maxZ), new THREE.Vector3(TS.minX, yHud, TS.maxZ),
-      new THREE.Vector3(TS.minX, yHud, TS.minZ)
-    ], 0x38bdf8, 0.85);
-    for (let lng = Math.ceil(BBOX.minLng * 4) / 4; lng <= BBOX.maxLng; lng += 0.25) {
-      const a = xz(BBOX.minLat, lng), b = xz(BBOX.minLat, lng);
-      const tick = (BBOX.maxLat - BBOX.minLat) * 0.012 * KM_LAT;
-      addLine([new THREE.Vector3(a.x, yHud, TS.maxZ), new THREE.Vector3(a.x, yHud, TS.maxZ - tick)], 0x67e8f9, 0.8);
-      addLine([new THREE.Vector3(b.x, yHud, TS.minZ), new THREE.Vector3(b.x, yHud, TS.minZ + tick)], 0x67e8f9, 0.8);
-    }
-    for (let lat = Math.ceil(BBOX.minLat * 4) / 4; lat <= BBOX.maxLat; lat += 0.25) {
-      const a = xz(lat, BBOX.minLng);
-      const tick = (BBOX.maxLng - BBOX.minLng) * 0.012 * KM_LNG;
-      addLine([new THREE.Vector3(TS.minX, yHud, a.z), new THREE.Vector3(TS.minX + tick, yHud, a.z)], 0x67e8f9, 0.8);
-      addLine([new THREE.Vector3(TS.maxX, yHud, a.z), new THREE.Vector3(TS.maxX - tick, yHud, a.z)], 0x67e8f9, 0.8);
-    }
-    const austin = xz(ORIGIN.lat, ORIGIN.lng);
-    [8, 16, 28, 42].forEach((r, i) => {
-      const pts = [];
-      for (let k = 0; k <= 64; k++) {
-        const ang = k / 64 * Math.PI * 2;
-        pts.push(new THREE.Vector3(austin.x + Math.cos(ang) * r, 0.06, austin.z + Math.sin(ang) * r));
-      }
-      addLine(pts, 0x22d3ee, 0.28 - i * 0.04);
-    });
-
-    function lineFromLatLng(points, y, color, opacity) {
-      const pos = [];
-      for (let i = 0; i < points.length; i++) {
-        const p = xz(points[i][1], points[i][0]);
-        pos.push(new THREE.Vector3(p.x, y, p.z));
-      }
-      const g = new THREE.BufferGeometry().setFromPoints(pos);
-      return new THREE.Line(g, new THREE.LineBasicMaterial({ color: color, transparent: opacity < 1, opacity: opacity }));
-    }
-    const regional = new THREE.Group();
-    table.add(regional);
-    const ROAD_COLORS = {
-      'I-35': 0xfbbf24, 'I-10': 0xf59e0b, 'I-37': 0xf59e0b, 'Loop 410': 0xf59e0b,
-      'MoPac': 0xfb923c, 'US-183': 0xfcd34d, 'US-290': 0xfcd34d, 'US-71': 0xfb923c,
-      'SH-45': 0xa3a3a3, 'SH-130': 0xf59e0b, 'TX-360': 0xfdba74
-    };
-    Object.keys(GEO_DATA.roads).forEach(name => {
-      GEO_DATA.roads[name].forEach(seg => {
-        const road = lineFromLatLng(seg, 0.12, ROAD_COLORS[name] || 0x7dd3fc, 0.30);
-        road.renderOrder = 1;
-        regional.add(road);
-      });
-    });
-    (GEO_DATA.lakes || []).forEach(ring => regional.add(lineFromLatLng(ring, 0.11, 0x1d4e79, 0.35)));
-    (GEO_DATA.river || []).forEach(seg => regional.add(lineFromLatLng(seg, 0.13, 0x38bdf8, 0.35)));
-    (GEO_DATA.creeks || []).forEach(seg => regional.add(lineFromLatLng(seg, 0.125, 0x67e8f9, 0.30)));
-
-    function textSprite(text, color, scale, bold) {
-      const c = document.createElement('canvas');
-      const fs = 42;
-      const m = c.getContext('2d');
-      m.font = (bold ? '700 ' : '500 ') + fs + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const w = Math.ceil(m.measureText(text).width) + 16;
-      c.width = w; c.height = fs + 16;
-      const g = c.getContext('2d');
-      g.font = (bold ? '700 ' : '500 ') + fs + 'px ui-monospace, SFMono-Regular, Menlo, monospace';
-      g.textBaseline = 'middle';
-      g.lineWidth = 7; g.strokeStyle = 'rgba(5,8,12,.88)'; g.lineJoin = 'round';
-      g.strokeText(text, 8, c.height / 2);
-      g.fillStyle = color; g.fillText(text, 8, c.height / 2);
-      const t = new THREE.CanvasTexture(c);
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false, depthWrite: false }));
-      s.userData.aspect = c.width / c.height;
-      s.userData.scale = scale;
-      s.renderOrder = 8;
-      return s;
-    }
-    const labels = [];
-    function addLabel(text, lat, lng, color, scale, bold, priority, minor) {
-      const s = textSprite(text, color, scale, bold);
-      const p = xz(lat, lng);
-      s.position.set(p.x, 1.4, p.z);
-      s.userData.priority = priority || 0;
-      s.userData.minor = !!minor;
-      s.userData.text = text;
-      regional.add(s);
-      labels.push(s);
-      return s;
-    }
-    (GEO_DATA.cities || []).forEach(c => addLabel(c.name, c.lat, c.lng, '#cbd5e1', 0.9, false, 40, false));
-    (GEO_DATA.districts || []).forEach(c => addLabel(c.name, c.lat, c.lng, '#67e8f9', 0.72, true, 10, true));
-    const ROAD_LABEL_AT = {
-      'I-35': [30.02, -97.83], 'MoPac': [30.33, -97.77], 'US-183': [30.27, -97.68],
-      'US-290': [30.30, -97.70], 'US-71': [30.25, -97.89], 'I-10': [29.55, -98.35],
-      'SH-130': [30.28, -97.52], 'TX-360': [30.25, -97.80], 'SH-45': [30.45, -97.68]
-    };
-    Object.keys(ROAD_LABEL_AT).forEach(n => {
-      if (GEO_DATA.roads[n]) addLabel(n, ROAD_LABEL_AT[n][0], ROAD_LABEL_AT[n][1], '#fde68a', 0.62, true, 30, false);
-    });
-    addLabel('Lady Bird Lake', 30.245, -97.72, '#7dd3fc', 0.55, false, 20, true);
-    addLabel('Lake Travis', 30.40, -97.91, '#7dd3fc', 0.55, false, 20, true);
-
-    const pinGroup = new THREE.Group();
-    table.add(pinGroup);
-    const pins = [];
-    const headGeo = new THREE.SphereGeometry(1, 16, 12);
-    const stemGeo = new THREE.CylinderGeometry(0.16, 0.16, 1, 8);
-    const ringGeo = new THREE.RingGeometry(1.3, 1.85, 28);
-    PINNABLE.forEach(f => {
-      if (!hasCoords(f.lat, f.lng)) return;
-      const g = new THREE.Group();
-      const p = xz(f.lat, f.lng);
-      g.position.set(p.x, 0, p.z);
-      const head = new THREE.Mesh(headGeo, new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-      head.position.y = 2.6;
-      const stem = new THREE.Mesh(stemGeo, new THREE.MeshBasicMaterial({ color: 0xfca5a5 }));
-      stem.position.y = 1.0;
-      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false }));
-      ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08;
-      g.add(stem, head, ring);
-      const lab = textSprite(f.id.replace('DET-', ''), '#fecaca', 0.7, true);
-      lab.position.set(0, 4.4, 0);
-      g.add(lab);
-      pinGroup.add(g);
-      pins.push({ f, g, ring, lab });
-    });
-
-    const overlay = new THREE.Group();
-    table.add(overlay);
-    const routeLineGroup = new THREE.Group();
-    const routePinGroup = new THREE.Group();
-    const clusterGroup = new THREE.Group();
-    const incidentGroup = new THREE.Group();
-    overlay.add(routeLineGroup, routePinGroup, clusterGroup, incidentGroup);
-    let routeItems = [];
-    let routeLines = [];
-    let routeSig = null;
-    let clusterSig = null;
-    let displayMarkers = [];
-    let clusterAnimStart = 0;
-    const badgeCache = new Map();
-
-    function badgeTexture(text, kind, sub) {
-      const key = kind + ':' + text + ':' + (sub || '');
-      if (badgeCache.has(key)) return badgeCache.get(key);
-      const c = document.createElement('canvas');
-      c.width = 128; c.height = 128;
-      const g = c.getContext('2d');
-      if (kind === 'mixed') {
-        g.fillStyle = '#ef4444';
-        g.beginPath(); g.arc(64, 64, 58, Math.PI / 2, Math.PI * 1.5); g.closePath(); g.fill();
-        g.fillStyle = '#14b8a6';
-        g.beginPath(); g.arc(64, 64, 58, -Math.PI / 2, Math.PI / 2); g.closePath(); g.fill();
-        g.fillStyle = '#0b0f14';
-        g.beginPath(); g.arc(64, 64, 39, 0, Math.PI * 2); g.fill();
-      } else {
-        g.fillStyle = kind === 'failure' ? '#ef4444' : kind === 'complete' ? '#22c55e' : kind === 'incident' ? '#f59e0b' : '#14b8a6';
-        g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
-      }
-      g.lineWidth = kind === 'failure' ? 8 : 6;
-      g.strokeStyle = kind === 'failure' ? '#ef4444' : kind === 'mixed' ? '#e6edf3' : 'rgba(11,15,20,.9)';
-      g.beginPath(); g.arc(64, 64, 55, 0, Math.PI * 2); g.stroke();
-      g.fillStyle = (kind === 'route' || kind === 'complete') ? '#041512' : '#ffffff';
-      g.font = '800 ' + (String(text).length > 2 ? 42 : 54) + 'px ui-monospace, Menlo, monospace';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(String(text), 64, sub ? 58 : 67);
-      if (sub) {
-        g.fillStyle = '#0b0f14';
-        g.beginPath(); g.arc(96, 96, 22, 0, Math.PI * 2); g.fill();
-        g.strokeStyle = '#e6edf3'; g.lineWidth = 3;
-        g.beginPath(); g.arc(96, 96, 22, 0, Math.PI * 2); g.stroke();
-        g.fillStyle = '#e6edf3';
-        g.font = '800 22px ui-monospace, Menlo, monospace';
-        g.fillText(String(sub), 96, 98);
-      }
-      const tex = new THREE.CanvasTexture(c);
-      badgeCache.set(key, tex);
-      return tex;
-    }
-    function badgeSprite(text, kind, sub) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(text, kind, sub), transparent: true, depthTest: false, depthWrite: false }));
-      s.renderOrder = 10;
-      s.userData.label = String(text);
-      s.userData.sub = sub || '';
-      return s;
-    }
-    function clearGroup(group) {
-      while (group.children.length) {
-        const ch = group.children.pop();
-        ch.traverse(o => { if (o.userData.dispose) o.userData.dispose(); });
-      }
-    }
-    function makeRoutePin(it) {
-      const g = new THREE.Group();
-      const p = xz(it.lat, it.lng);
-      g.position.set(p.x, 0, p.z);
-      const headMat = new THREE.MeshBasicMaterial({ color: 0x14b8a6 });
-      const head = new THREE.Mesh(headGeo, headMat);
-      head.position.y = 2.6;
-      const stemMat = new THREE.MeshBasicMaterial({ color: 0x99f6e4 });
-      const stem = new THREE.Mesh(stemGeo, stemMat);
-      stem.position.y = 1;
-      const badge = badgeSprite(it.s.n, 'route');
-      badge.position.y = 3.4;
-      badge.scale.set(5.2, 5.2, 1);
-      g.add(stem, head, badge);
-      g.userData.dispose = () => { headMat.dispose(); stemMat.dispose(); badge.material.dispose(); };
-      return { g, head, badge, headMat, item: it };
-    }
-
-    function buildRouteOverlay() {
-      clearGroup(routeLineGroup);
-      clearGroup(routePinGroup);
-      routeItems = []; routeLines = [];
-      const day = mapSelectedDay();
-      if (!day) return;
-      day.legs.forEach(leg => {
-        let run = [];
-        function flushRun() {
-          if (run.length < 2) { run = []; return; }
-          const runStops = run.map(p => p.s);
-          const verts = run.map(p => {
-            const q = xz(p.lat, p.lng);
-            return new THREE.Vector3(q.x, 0.16, q.z);
-          });
-          const geo = new THREE.BufferGeometry().setFromPoints(verts);
-          const dashed = new THREE.LineDashedMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.75, dashSize: 1.1, gapSize: 0.8, depthWrite: false });
-          const solid = new THREE.LineBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 1, depthWrite: false });
-          const line = new THREE.Line(geo, dashed);
-          line.computeLineDistances();
-          line.renderOrder = 3;
-          const positions = new Float32Array(verts.length * 2 * 3);
-          const ribbonGeo = new THREE.BufferGeometry();
-          ribbonGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-          const indices = [];
-          for (let i = 0; i < verts.length - 1; i++) {
-            const a = i * 2;
-            indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-          }
-          ribbonGeo.setIndex(indices);
-          const ribbonMat = new THREE.MeshBasicMaterial({ color: 0x22c55e, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
-          const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat);
-          ribbon.frustumCulled = false;
-          ribbon.renderOrder = 3;
-          const holder = new THREE.Group();
-          holder.add(line, ribbon);
-          holder.userData.dispose = () => { geo.dispose(); ribbonGeo.dispose(); dashed.dispose(); solid.dispose(); ribbonMat.dispose(); };
-          routeLineGroup.add(holder);
-          routeLines.push({ leg: leg, line: line, dashed: dashed, solid: solid, ribbon: ribbon, verts: verts, width: -1, stops: runStops });
-          run = [];
-        }
-        leg.stops.forEach(s => {
-          const p = plotPoint(s);
-          if (!p) { flushRun(); return; }
-          const it = { kind: 'route', id: 'r' + s.n, day: day, leg: leg, s: s, lat: p.lat, lng: p.lng };
-          it.pin = makeRoutePin(it);
-          routePinGroup.add(it.pin.g);
-          routeItems.push(it);
-          run.push({ lat: p.lat, lng: p.lng, s: s });
-        });
-        flushRun();
-      });
-    }
-
-    globe.sync = function (force) {
-      const day = mapSelectedDay();
-      const parts = [mapDay];
-      if (day) day.legs.forEach(l => l.stops.forEach(s => {
-        parts.push(stopDone(day, s) ? '1' : '0');
-        if (s.anchor) parts.push(anchorValue(s.anchor));
-      }));
-      const sig = JSON.stringify(parts);
-      const geomSig = JSON.stringify([mapDay, day ? day.legs.map(l => l.stops.filter(s => s.anchor).map(s => [s.n, anchorValue(s.anchor)])) : []]);
-      if (!force && sig === routeSig) return;
-      const rebuild = force || !routeSig || globe._geomSig !== geomSig;
-      routeSig = sig;
-      if (rebuild) { buildRouteOverlay(); globe._geomSig = geomSig; }
-      routeItems.forEach(it => {
-        const done = stopDone(it.day, it.s);
-        it.pin.headMat.color.set(done ? 0x22c55e : 0x14b8a6);
-        it.pin.badge.material.map = badgeTexture(it.s.n, done ? 'complete' : 'route');
-      });
-      routeLines.forEach(r => {
-        const dayNow = mapSelectedDay();
-        const done = !!(dayNow && r.stops.length > 0 && r.stops.every(s => stopDone(dayNow, s)));
-        r.done = !!done;
-        r.line.material = done ? r.solid : r.dashed;
-        r.ribbon.visible = !!done;
-      });
-      clusterSig = null;
-    };
-
-    function currentPixelScale() {
-      const h = canvas.clientHeight || 600;
-      return 2 * cam.radius * Math.tan(camera.fov * Math.PI / 360) / h;
-    }
-
-    function projectToScreen(x, y, z) {
-      const wp = new THREE.Vector3(x, y, z).project(camera);
-      const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-      return { x: (wp.x + 1) / 2 * w, y: (1 - wp.y) / 2 * h, z: wp.z };
-    }
-
-    function updateClusters() {
-      camera.updateMatrixWorld(true);
-      table.updateMatrixWorld(true);
-      const items = [];
-      pins.forEach(p => {
-        if (!p.item) p.item = { kind: 'failure', id: 'f' + p.f.id, f: p.f, lat: p.f.lat, lng: p.f.lng, pin: p };
-        if (passes(p.f)) items.push(p.item);
-        else p.g.visible = false;
-      });
-      routeItems.forEach(it => items.push(it));
-      items.forEach(it => {
-        const wp = it.pin.g.position;
-        const sp = projectToScreen(wp.x, 2.4 * (it.pin.g.scale.x || 1), wp.z);
-        it.x = sp.x; it.y = sp.y;
-        it.front = sp.z < 1;
-        it.pin.g.visible = false;
-      });
-      const visible = items.filter(it => it.front);
-      const expandStops = cam.radius < 50;
-      const threshold = expandStops ? 0 : (cam.radius < 55 ? 28 : 36);
-      const groups = [];
-      visible.forEach(it => {
-        if (expandStops) {
-          groups.push({ x: it.x, y: it.y, items: [it] });
-          return;
-        }
-        let best = null, bestD = Infinity;
-        groups.forEach(gr => {
-          const d = Math.hypot(gr.x - it.x, gr.y - it.y);
-          const ds = Math.hypot(gr.items[0].x - it.x, gr.items[0].y - it.y);
-          if (d <= threshold && ds <= threshold * 1.35 && d < bestD) { best = gr; bestD = d; }
-        });
-        if (best) {
-          best.items.push(it);
-          const n = best.items.length;
-          best.x += (it.x - best.x) / n;
-          best.y += (it.y - best.y) / n;
-        } else groups.push({ x: it.x, y: it.y, items: [it] });
-      });
-      let merged = true;
-      while (merged) {
-        merged = false;
-        for (let i = 0; i < groups.length && !merged; i++) {
-          for (let j = i + 1; j < groups.length; j++) {
-            const a = groups[i], b = groups[j];
-            if (Math.hypot(a.x - b.x, a.y - b.y) < threshold * 0.8) {
-              const n = a.items.length + b.items.length;
-              a.x = (a.x * a.items.length + b.x * b.items.length) / n;
-              a.y = (a.y * a.items.length + b.y * b.items.length) / n;
-              a.items = a.items.concat(b.items);
-              groups.splice(j, 1);
-              merged = true;
-              break;
-            }
-          }
-        }
-      }
-      const sig = JSON.stringify([expandStops ? 1 : 0, groups.map(gr => gr.items.map(it => it.id + (it.kind === 'route' && stopDone(it.day, it.s) ? 'd' : '')).join(','))]);
-      if (sig === clusterSig) {
-        displayMarkers.forEach(m => { if (m.single) m.obj.visible = true; });
-        return;
-      }
-      clusterSig = sig;
-      clearGroup(clusterGroup);
-      displayMarkers = [];
-      groups.forEach(gr => {
-        if (gr.items.length === 1) {
-          const it = gr.items[0];
-          it.pin.g.visible = true;
-          displayMarkers.push({ kind: it.kind, items: gr.items, obj: it.pin.g, single: true });
-          return;
-        }
-        const nf = gr.items.filter(i => i.kind === 'failure').length;
-        const nr = gr.items.length - nf;
-        const kind = nf && nr ? 'mixed' : nf ? 'failure' : 'route';
-        let displayKind = kind;
-        if (kind === 'route' && gr.items.every(i => stopDone(i.day, i.s))) displayKind = 'complete';
-        const center = new THREE.Vector3();
-        gr.items.forEach(i => center.add(i.pin.g.position));
-        center.multiplyScalar(1 / gr.items.length);
-        const g = new THREE.Group();
-        g.position.copy(center);
-        const routeStops = gr.items.filter(i => i.kind === 'route').map(i => i.s.n).sort((a, b) => a - b);
-        const badgeText = routeStops.length ? String(routeStops[0]) : String(gr.items.length);
-        const badgeSub = gr.items.length > 1 ? ('×' + gr.items.length) : '';
-        const badge = badgeSprite(badgeText, displayKind, badgeSub);
-        badge.position.y = 3.6;
-        g.add(badge);
-        g.userData.dispose = () => badge.material.dispose();
-        clusterGroup.add(g);
-        displayMarkers.push({ kind: kind, items: gr.items, obj: g, badge: badge, single: false, label: badgeText, sub: badgeSub });
-      });
-      clusterAnimStart = performance.now();
-      const currentScale = currentPixelScale() * 5.2;
-      displayMarkers.forEach(m => { m.obj.scale.setScalar(currentScale); });
-    }
-
-    function overlaps(a, b) {
-      return !(a.r < b.l || a.l > b.r || a.b < b.t || a.t > b.b);
-    }
-    function layoutLabels(worldPerPx) {
-      const occupied = [];
-      displayMarkers.forEach(m => {
-        const p = markerScreen(m);
-        occupied.push({ l: p.x - 16, r: p.x + 16, t: p.y - 16, b: p.y + 16 });
-      });
-      const ranked = labels.slice().sort((a, b) => (b.userData.priority || 0) - (a.userData.priority || 0));
-      ranked.forEach(s => {
-        const minor = !!s.userData.minor;
-        if (minor && cam.radius < 26) { s.visible = false; return; }
-        if ((s.userData.priority || 0) <= 20 && cam.radius > 90) { s.visible = false; return; }
-        const px = Math.max(11, Math.min(15, 13));
-        const hgt = px * worldPerPx;
-        s.scale.set(hgt * s.userData.aspect, hgt, 1);
-        const sp = projectToScreen(s.position.x, s.position.y, s.position.z);
-        const w = px * s.userData.aspect;
-        const box = { l: sp.x - w / 2, r: sp.x + w / 2, t: sp.y - px / 2, b: sp.y + px / 2 };
-        const canvasBox = { l: 4, t: 4, r: (canvas.clientWidth || 1) - 4, b: (canvas.clientHeight || 1) - 4 };
-        const offscreen = box.r < canvasBox.l || box.l > canvasBox.r || box.b < canvasBox.t || box.t > canvasBox.b;
-        const hit = occupied.some(o => overlaps(box, o));
-        s.visible = !offscreen && !hit && sp.z < 1;
-        if (s.visible) occupied.push(box);
-      });
-    }
-    function markerScreen(m) {
-      const local = new THREE.Vector3(0, m.single ? 3.0 : 3.6, 0);
-      m.obj.updateMatrixWorld(true);
-      const wp = m.obj.localToWorld(local);
-      const sp = wp.project(camera);
-      const rect = canvas.getBoundingClientRect();
-      return { x: rect.left + (sp.x + 1) / 2 * rect.width, y: rect.top + (1 - sp.y) / 2 * rect.height };
-    }
-    function updateRibbon(r, wpp) {
-      const width = wpp * 3.4;
-      if (r.width > 0 && Math.abs(width / r.width - 1) < 0.03) return;
-      r.width = width;
-      const arr = r.ribbon.geometry.attributes.position.array;
-      const v = r.verts;
-      for (let i = 0; i < v.length; i++) {
-        const a = v[Math.max(0, i - 1)], b = v[Math.min(v.length - 1, i + 1)];
-        const dx = b.x - a.x, dz = b.z - a.z;
-        let len = Math.hypot(dx, dz) || 1;
-        const sx = -dz / len * width / 2, sz = dx / len * width / 2;
-        arr[i * 6] = v[i].x + sx; arr[i * 6 + 1] = v[i].y; arr[i * 6 + 2] = v[i].z + sz;
-        arr[i * 6 + 3] = v[i].x - sx; arr[i * 6 + 4] = v[i].y; arr[i * 6 + 5] = v[i].z - sz;
-      }
-      r.ribbon.geometry.attributes.position.needsUpdate = true;
-    }
-
-    const RADIUS_AUSTIN = 36, RADIUS_CORRIDOR = 155, RADIUS_MIN = 8, RADIUS_MAX = 210;
-    const PHI_MIN = 0.42, PHI_MAX = 1.18;
-    const cam = { tx: 0, tz: 0, radius: RADIUS_AUSTIN, theta: 0.18, phi: 0.92, vx: 0, vz: 0, vTheta: 0, vPhi: 0, vRadius: 0 };
-    let anim = null;
-    function clampPan() {
-      const padX = Math.max(6, TS.w * 0.04);
-      const padZ = Math.max(6, TS.d * 0.04);
-      cam.tx = Math.max(TS.minX + padX, Math.min(TS.maxX - padX, cam.tx));
-      cam.tz = Math.max(TS.minZ + padZ, Math.min(TS.maxZ - padZ, cam.tz));
-    }
-    function applyCamera() {
-      cam.phi = Math.max(PHI_MIN, Math.min(PHI_MAX, cam.phi));
-      cam.radius = Math.max(RADIUS_MIN, Math.min(RADIUS_MAX, cam.radius));
-      clampPan();
-      const sp = Math.sin(cam.phi), cp = Math.cos(cam.phi);
-      camera.position.set(
-        cam.tx + cam.radius * sp * Math.sin(cam.theta),
-        cam.radius * cp,
-        cam.tz + cam.radius * sp * Math.cos(cam.theta)
-      );
-      camera.lookAt(cam.tx, 0, cam.tz);
-      camera.updateMatrixWorld(true);
-    }
-    function resetView() {
-      anim = {
-        t0: performance.now(), dur: 520,
-        from: { tx: cam.tx, tz: cam.tz, radius: cam.radius, theta: cam.theta, phi: cam.phi },
-        to: { tx: 0, tz: 0, radius: RADIUS_AUSTIN, theta: 0.18, phi: 0.92 }
-      };
-      cam.vx = cam.vz = cam.vTheta = cam.vPhi = cam.vRadius = 0;
-    }
-    resetView(); anim = null;
-    cam.tx = 0; cam.tz = 0; cam.radius = RADIUS_AUSTIN; cam.theta = 0.18; cam.phi = 0.92;
-    applyCamera();
-
-    const pointers = new Map();
-    let downX = 0, downY = 0, movedPx = 0, downTime = 0, lastTap = null;
-    let pinchStart = 0, pinchRadius = 0, pinchAngle = 0, pinchTheta = 0;
-    let lastMoveT = 0;
-    canvas.addEventListener('pointerdown', e => {
-      try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) {}
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      cam.vx = cam.vz = cam.vTheta = cam.vPhi = cam.vRadius = 0;
-      anim = null;
-      if (pointers.size === 1) {
-        movedPx = 0; downX = e.clientX; downY = e.clientY; downTime = performance.now();
-        lastTap = { x: e.clientX, y: e.clientY }; lastMoveT = performance.now();
-      }
-      if (pointers.size === 2) {
-        const p = [...pointers.values()];
-        pinchStart = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
-        pinchRadius = cam.radius;
-        pinchAngle = Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x);
-        pinchTheta = cam.theta;
-        movedPx = 99;
-      }
-    });
-    canvas.addEventListener('pointermove', e => {
-      if (!pointers.has(e.pointerId)) return;
-      const prev = pointers.get(e.pointerId);
-      const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
-      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      const now = performance.now();
-      const dt = Math.max(8, now - lastMoveT);
-      lastMoveT = now;
-      if (pointers.size === 1) {
-        movedPx = Math.max(movedPx, Math.hypot(e.clientX - downX, e.clientY - downY));
-        const pan = cam.radius * 0.00115;
-        const c = Math.cos(cam.theta), s = Math.sin(cam.theta);
-        const mx = (-dx * c - dy * s) * pan;
-        const mz = (dx * s - dy * c) * pan;
-        cam.tx += mx; cam.tz += mz;
-        cam.vx = mx / dt * 16; cam.vz = mz / dt * 16;
-        if (e.shiftKey || e.buttons === 2) {
-          cam.theta += dx * 0.0032;
-          cam.phi += dy * 0.0024;
-          cam.vTheta = dx * 0.0032;
-          cam.vPhi = dy * 0.0024;
-        }
-      } else if (pointers.size === 2) {
-        const p = [...pointers.values()];
-        const d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
-        const ang = Math.atan2(p[1].y - p[0].y, p[1].x - p[0].x);
-        if (pinchStart > 0 && d > 0) cam.radius = pinchRadius * (pinchStart / d);
-        cam.theta = pinchTheta + (ang - pinchAngle);
-        movedPx = 99;
-      }
-      applyCamera();
-    });
-    function endPointer(e) {
-      if (!pointers.has(e.pointerId)) return;
-      pointers.delete(e.pointerId);
-      if (pointers.size === 0 && movedPx <= 10 && performance.now() - downTime < 1000 && lastTap) handleTap(lastTap.x, lastTap.y);
-      if (pointers.size < 2) pinchStart = 0;
-    }
-    canvas.addEventListener('pointerup', endPointer);
-    canvas.addEventListener('pointercancel', e => { pointers.delete(e.pointerId); });
-    canvas.addEventListener('contextmenu', e => e.preventDefault());
-    canvas.addEventListener('wheel', e => {
-      e.preventDefault();
-      cam.radius *= Math.exp(e.deltaY * 0.00105);
-      applyCamera();
-    }, { passive: false });
-
-    function handleTap(cx, cy) {
-      updateClusters();
-      let best = null, bestD = 36;
-      displayMarkers.forEach(m => {
-        const p = markerScreen(m);
-        let d = Math.hypot(p.x - cx, p.y - cy);
-        if (m.single) {
-          const rect = canvas.getBoundingClientRect();
-          const wp = m.obj.getWorldPosition(new THREE.Vector3()).project(camera);
-          const gx = rect.left + (wp.x + 1) / 2 * rect.width;
-          const gy = rect.top + (1 - wp.y) / 2 * rect.height;
-          d = Math.min(d, Math.hypot(gx - cx, gy - cy));
-        }
-        if (d <= 36 && d < bestD) { bestD = d; best = m; }
-      });
-      if (!best) return;
-      if (best.single) openMapItem(best.items[0]);
-      else openClusterPicker(best.items.slice());
-    }
-
-    function lon2tile(lon, z) { return (lon + 180) / 360 * Math.pow(2, z); }
-    function lat2tile(lat, z) {
-      const r = lat * Math.PI / 180;
-      return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * Math.pow(2, z);
-    }
-    function loadImage(url) {
-      return new Promise((resolve, reject) => {
-        const img = new Image();
-        img.crossOrigin = 'anonymous';
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error('tile'));
-        img.src = url;
-      });
-    }
-    async function paintTiles(ctx, urlFor, z) {
-      const x0 = Math.floor(lon2tile(BBOX.minLng, z)), x1 = Math.floor(lon2tile(BBOX.maxLng, z));
-      const y0 = Math.floor(lat2tile(BBOX.maxLat, z)), y1 = Math.floor(lat2tile(BBOX.minLat, z));
-      const jobs = [];
-      for (let x = x0; x <= x1; x++) {
-        for (let y = y0; y <= y1; y++) {
-          jobs.push(loadImage(urlFor(z, x, y)).then(img => {
-            const n = Math.pow(2, z);
-            const west = x / n * 360 - 180;
-            const east = (x + 1) / n * 360 - 180;
-            const north = Math.atan(Math.sinh(Math.PI * (1 - 2 * y / n))) * 180 / Math.PI;
-            const south = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + 1) / n))) * 180 / Math.PI;
-            const [xA, yA] = llToPx(north, west);
-            const [xB, yB] = llToPx(south, east);
-            ctx.drawImage(img, xA, yA, xB - xA, yB - yA);
-          }).catch(() => null));
-        }
-      }
-      await Promise.all(jobs);
-    }
-    paintTiles(bctx, (z, x, y) => 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png', 10)
-      .then(() => {
-        bctx.fillStyle = 'rgba(5,10,16,0.78)';
-        bctx.fillRect(0, 0, TW, TH);
-        drawVectorOverlay();
-        baseTex.needsUpdate = true;
-      })
-      .catch(() => { drawOfflineBase(); baseTex.needsUpdate = true; });
-
+    const failureMarkers = [];
+    const routeMarkers = [];
     let trafficOn = false;
-    let trafficBusy = false;
+    let trafficKeyUsed = '';
+
     function trafficKey() { return (store.get('detour.traffic.tomtom') || '').trim(); }
     function setTrafficChip(on) {
       const b = document.getElementById('btnTraffic');
       if (b) b.setAttribute('aria-pressed', String(!!on));
     }
-    async function loadTraffic() {
-      const key = trafficKey();
-      if (!key) return;
-      trafficBusy = true;
-      showHud('loading live traffic…');
-      tctx.clearRect(0, 0, TW, TH);
-      clearGroup(incidentGroup);
-      try {
-        await paintTiles(tctx, (z, x, y) => 'https://api.tomtom.com/traffic/map/4/tile/flow/relative0-dark/' + z + '/' + x + '/' + y + '.png?key=' + encodeURIComponent(key) + '&tileSize=256', 11);
-        trafficTex.needsUpdate = true;
-        trafficMesh.visible = true;
-        const boxes = [
-          [-98.05, 30.05, -97.45, 30.55],
-          [-98.70, 29.30, -98.25, 29.65],
-          [-97.85, 29.70, -97.45, 30.05],
-          [-97.55, 30.90, -97.20, 31.18]
-        ];
-        const fields = encodeURIComponent('{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description}}}}');
-        for (const bb of boxes) {
-          const url = 'https://api.tomtom.com/traffic/services/5/incidentDetails?key=' + encodeURIComponent(key) +
-            '&bbox=' + bb.join(',') + '&fields=' + fields + '&language=en-US&timeValidityFilter=present';
-          const res = await fetch(url);
-          if (!res.ok) throw new Error('traffic ' + res.status);
-          const data = await res.json();
-          (data.incidents || []).forEach(inc => {
-            const geom = inc.geometry || {};
-            let lat = null, lng = null;
-            if (geom.type === 'Point' && geom.coordinates) { lng = geom.coordinates[0]; lat = geom.coordinates[1]; }
-            else if (geom.coordinates && geom.coordinates[0]) {
-              const c = Array.isArray(geom.coordinates[0]) ? geom.coordinates[0] : geom.coordinates;
-              lng = c[0]; lat = c[1];
-            }
-            if (!hasCoords(lat, lng)) return;
-            const cat = (inc.properties && inc.properties.iconCategory) || 0;
-            const label = cat === 8 ? 'X' : cat === 9 ? 'W' : cat === 6 ? 'J' : '!';
-            const g = new THREE.Group();
-            const p = xz(lat, lng);
-            g.position.set(p.x, 0, p.z);
-            const badge = badgeSprite(label, 'incident');
-            badge.position.y = 2.8;
-            badge.scale.set(4.4, 4.4, 1);
-            g.add(badge);
-            g.userData.dispose = () => badge.material.dispose();
-            incidentGroup.add(g);
-          });
-        }
-        showHud('live traffic on');
-        setTimeout(() => { if (trafficOn) showHud(''); }, 1600);
-      } catch (err) {
-        trafficMesh.visible = false;
-        tctx.clearRect(0, 0, TW, TH);
-        trafficTex.needsUpdate = true;
-        clearGroup(incidentGroup);
-        showHud('traffic unavailable — check the key or connection');
-      } finally {
-        trafficBusy = false;
+
+    function markerEl(kind, label, done) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mapmarker ' + kind + (done ? ' done' : '');
+      btn.setAttribute('aria-label', kind === 'fail' ? label : ('stop ' + label));
+      const dot = document.createElement('span');
+      dot.textContent = label;
+      btn.appendChild(dot);
+      return btn;
+    }
+
+    function clearRouteMarkers() {
+      while (routeMarkers.length) {
+        const m = routeMarkers.pop();
+        m.remove();
       }
     }
+
+    function routeGeoJSON() {
+      const day = mapSelectedDay();
+      const features = [];
+      if (!day) return { type: 'FeatureCollection', features: features };
+      day.legs.forEach(leg => {
+        let run = [];
+        function flush() {
+          if (run.length >= 2) {
+            const done = run.every(s => stopDone(day, s));
+            features.push({
+              type: 'Feature',
+              properties: { done: done, leg: leg.leg },
+              geometry: { type: 'LineString', coordinates: run.map(s => {
+                const p = plotPoint(s);
+                return [p.lng, p.lat];
+              }) }
+            });
+          }
+          run = [];
+        }
+        leg.stops.forEach(s => {
+          if (!plotPoint(s)) { flush(); return; }
+          run.push(s);
+        });
+        flush();
+      });
+      return { type: 'FeatureCollection', features: features };
+    }
+
+    function syncRouteMarkers() {
+      clearRouteMarkers();
+      const day = mapSelectedDay();
+      if (!day) return;
+      day.legs.forEach(leg => {
+        leg.stops.forEach(s => {
+          const p = plotPoint(s);
+          if (!p) return;
+          const done = stopDone(day, s);
+          const el = markerEl('route', String(s.n), done);
+          el.addEventListener('click', ev => {
+            ev.stopPropagation();
+            openRouteCard({ kind: 'route', day: day, leg: leg, s: s, lat: p.lat, lng: p.lng });
+          });
+          const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(map);
+          marker._stop = s;
+          marker._el = el;
+          routeMarkers.push(marker);
+        });
+      });
+    }
+
+    function syncFailureMarkers() {
+      failureMarkers.forEach(m => {
+        const show = passes(m._failure);
+        m._el.style.display = show ? 'flex' : 'none';
+      });
+    }
+
+    function ensureRouteLayers() {
+      if (!map.getSource('route-legs')) {
+        map.addSource('route-legs', { type: 'geojson', data: routeGeoJSON() });
+        map.addLayer({
+          id: 'route-legs-todo',
+          type: 'line',
+          source: 'route-legs',
+          filter: ['==', ['get', 'done'], false],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#94a3b8', 'line-width': 3, 'line-opacity': 0.85, 'line-dasharray': [1.6, 1.4] }
+        });
+        map.addLayer({
+          id: 'route-legs-done',
+          type: 'line',
+          source: 'route-legs',
+          filter: ['==', ['get', 'done'], true],
+          layout: { 'line-cap': 'round', 'line-join': 'round' },
+          paint: { 'line-color': '#22c55e', 'line-width': 4.5, 'line-opacity': 0.95 }
+        });
+      } else {
+        map.getSource('route-legs').setData(routeGeoJSON());
+      }
+    }
+
+    function firstSymbolId() {
+      const layers = map.getStyle().layers || [];
+      const hit = layers.find(l => l.type === 'symbol');
+      return hit ? hit.id : undefined;
+    }
+
+    function setTrafficVisible(on) {
+      if (!map.getLayer('tomtom-flow')) return;
+      map.setLayoutProperty('tomtom-flow', 'visibility', on ? 'visible' : 'none');
+    }
+
+    function ensureTrafficLayer(key) {
+      const tiles = ['https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?key=' + encodeURIComponent(key)];
+      if (map.getSource('tomtom-flow') && trafficKeyUsed !== key) {
+        if (map.getLayer('tomtom-flow')) map.removeLayer('tomtom-flow');
+        map.removeSource('tomtom-flow');
+      }
+      if (!map.getSource('tomtom-flow')) {
+        map.addSource('tomtom-flow', { type: 'raster', tiles: tiles, tileSize: 256 });
+        map.addLayer({
+          id: 'tomtom-flow',
+          type: 'raster',
+          source: 'tomtom-flow',
+          paint: { 'raster-opacity': 0.9 }
+        }, firstSymbolId());
+        trafficKeyUsed = key;
+      }
+      setTrafficVisible(true);
+    }
+
     function setTraffic(on) {
-      trafficOn = !!on;
-      setTrafficChip(trafficOn);
-      if (!trafficOn) {
-        trafficMesh.visible = false;
-        clearGroup(incidentGroup);
+      if (!on) {
+        trafficOn = false;
+        setTrafficChip(false);
+        setTrafficVisible(false);
         showHud('');
         return;
       }
-      if (!trafficKey()) {
+      const key = trafficKey();
+      if (!key) {
         trafficOn = false;
         setTrafficChip(false);
         promptTrafficKey();
         return;
       }
-      loadTraffic();
+      trafficOn = true;
+      setTrafficChip(true);
+      try {
+        ensureTrafficLayer(key);
+        showHud('live traffic on');
+        setTimeout(() => { if (trafficOn) showHud(''); }, 1400);
+      } catch (err) {
+        trafficOn = false;
+        setTrafficChip(false);
+        setTrafficVisible(false);
+        showHud('traffic unavailable — check the key or connection');
+      }
     }
+
+    function resetView() {
+      const day = mapSelectedDay();
+      const pts = [];
+      if (day) {
+        day.legs.forEach(leg => leg.stops.forEach(s => {
+          const p = plotPoint(s);
+          if (p) pts.push(p);
+        }));
+      } else {
+        PINNABLE.filter(passes).forEach(f => { if (hasCoords(f.lat, f.lng)) pts.push({ lat: f.lat, lng: f.lng }); });
+      }
+      if (pts.length) {
+        const b = new maplibregl.LngLatBounds();
+        pts.forEach(p => b.extend([p.lng, p.lat]));
+        map.fitBounds(b, { padding: 56, pitch: 45, bearing: -18, duration: 700, maxZoom: 13.2 });
+      } else {
+        map.easeTo({ center: [-97.7431, 30.2672], zoom: 10.4, pitch: 45, bearing: -18, duration: 700 });
+      }
+    }
+
+    globe.sync = function () {
+      if (!map || !map.isStyleLoaded()) return;
+      ensureRouteLayers();
+      syncRouteMarkers();
+      syncFailureMarkers();
+    };
+    globe.applyFilter = function () {
+      syncFailureMarkers();
+      if (globe.sync) globe.sync();
+    };
+    globe.resize = function () { if (map) map.resize(); };
+    globe.reloadTraffic = function () {
+      if (!trafficOn) return;
+      const key = trafficKey();
+      if (!key) { setTraffic(false); return; }
+      ensureTrafficLayer(key);
+    };
+
+    map.on('error', () => {});
+    map.on('load', () => {
+      PINNABLE.forEach(f => {
+        if (!hasCoords(f.lat, f.lng)) return;
+        const el = markerEl('fail', '', false);
+        el.addEventListener('click', ev => { ev.stopPropagation(); openSheet(f); });
+        const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([f.lng, f.lat]).addTo(map);
+        marker._failure = f;
+        marker._el = el;
+        failureMarkers.push(marker);
+      });
+      ensureRouteLayers();
+      globe.sync();
+      globe.ready = true;
+      resetView();
+      window.__detourGlobe = {
+        kind: 'maplibre',
+        pitch: () => map.getPitch(),
+        styleLoaded: () => map.isStyleLoaded(),
+        camera: () => ({ pitch: map.getPitch(), zoom: map.getZoom(), center: map.getCenter() }),
+        resetView: resetView,
+        traffic: () => ({
+          on: trafficOn,
+          keySaved: !!trafficKey(),
+          hasLayer: !!map.getLayer('tomtom-flow'),
+          visibility: map.getLayer('tomtom-flow') ? map.getLayoutProperty('tomtom-flow', 'visibility') : 'missing'
+        }),
+        markers: () => {
+          const out = [];
+          failureMarkers.forEach(m => {
+            if (m._el.style.display === 'none') return;
+            const r = m._el.getBoundingClientRect();
+            out.push({ kind: 'failure', label: m._failure.id, w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2 });
+          });
+          routeMarkers.forEach(m => {
+            const r = m._el.getBoundingClientRect();
+            out.push({ kind: 'route', label: m._el.textContent.trim(), w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2, stop: m._stop && m._stop.n });
+          });
+          return out;
+        },
+        route: () => {
+          globe.sync();
+          const data = routeGeoJSON();
+          return {
+            day: mapDay,
+            stops: routeMarkers.map(m => ({ n: m._stop.n, anchor: m._stop.anchor || null })),
+            lines: data.features.map(f => ({ done: !!f.properties.done, color: f.properties.done ? '#22c55e' : '#94a3b8', dashed: !f.properties.done }))
+          };
+        }
+      };
+    });
+
     const trafficBtn = document.getElementById('btnTraffic');
     if (trafficBtn) trafficBtn.addEventListener('click', () => setTraffic(!trafficOn));
-    globe.reloadTraffic = function () { if (trafficOn) loadTraffic(); };
-
-    globe.applyFilter = function () { clusterSig = null; globe.sync(); if (globe.ready) updateClusters(); };
-    globe.resize = function () {
-      const w = canvas.clientWidth, h = canvas.clientHeight;
-      if (!w || !h) return;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-    };
-    window.addEventListener('resize', globe.resize);
     document.getElementById('btnResetView').addEventListener('click', resetView);
-
-    function frame(now) {
-      requestAnimationFrame(frame);
-      if (tabMap.hidden) return;
-      if (anim) {
-        const t = Math.min(1, (now - anim.t0) / anim.dur);
-        const e = 1 - Math.pow(1 - t, 3);
-        cam.tx = anim.from.tx + (anim.to.tx - anim.from.tx) * e;
-        cam.tz = anim.from.tz + (anim.to.tz - anim.from.tz) * e;
-        cam.radius = anim.from.radius + (anim.to.radius - anim.from.radius) * e;
-        cam.theta = anim.from.theta + (anim.to.theta - anim.from.theta) * e;
-        cam.phi = anim.from.phi + (anim.to.phi - anim.from.phi) * e;
-        if (t >= 1) anim = null;
-      } else if (pointers.size === 0) {
-        cam.tx += cam.vx; cam.tz += cam.vz;
-        cam.theta += cam.vTheta; cam.phi += cam.vPhi; cam.radius += cam.vRadius;
-        cam.vx *= 0.90; cam.vz *= 0.90; cam.vTheta *= 0.88; cam.vPhi *= 0.88; cam.vRadius *= 0.88;
+    window.addEventListener('resize', globe.resize);
+    map.on('error', ev => {
+      if (ev && ev.error && /traffic|tomtom|ajax/i.test(String(ev.error.message || ev.error))) {
+        showHud('traffic unavailable — check the key or connection');
       }
-      applyCamera();
-      const worldPerPx = currentPixelScale();
-      const pinScale = worldPerPx * 5.2;
-      const pulse = 1 + 0.35 * (0.5 + 0.5 * Math.sin(now / 320));
-      pins.forEach(p => {
-        p.g.scale.setScalar(pinScale);
-        p.ring.scale.set(pulse, pulse, 1);
-        p.ring.material.opacity = 0.85 - 0.45 * (pulse - 1) / 0.35;
-        p.lab.visible = cam.radius < 70;
-      });
-      globe.sync();
-      updateClusters();
-      routeItems.forEach(it => it.pin.g.scale.setScalar(pinScale));
-      incidentGroup.children.forEach(g => g.scale.setScalar(pinScale));
-      {
-        const age = Math.min(1, Math.max(0, (performance.now() - clusterAnimStart) / 160));
-        const pop = 0.82 + 0.18 * age;
-        displayMarkers.forEach(m => {
-          if (m.single) return;
-          m.obj.scale.setScalar(pinScale);
-          const size = (m.items.length > 9 ? 7.4 : 6.8) * pop;
-          m.badge.scale.set(size, size, 1);
-        });
-      }
-      routeLines.forEach(r => {
-        r.dashed.dashSize = Math.max(0.6, worldPerPx * 8);
-        r.dashed.gapSize = Math.max(0.4, worldPerPx * 6);
-        r.line.computeLineDistances();
-        if (r.done) updateRibbon(r, worldPerPx);
-      });
-      layoutLabels(worldPerPx);
-      renderer.render(scene, camera);
-    }
-    globe.resize();
-    globe.applyFilter();
-    globe.ready = true;
-    requestAnimationFrame(frame);
-    window.__detourGlobe = {
-      kind: 'tactical-table',
-      pins: () => pins.length,
-      dist: () => cam.radius,
-      camera: () => ({ tx: cam.tx, tz: cam.tz, radius: cam.radius, theta: cam.theta, phi: cam.phi }),
-      setView: (radius, tx, tz) => { anim = null; if (radius != null) cam.radius = radius; if (tx != null) cam.tx = tx; if (tz != null) cam.tz = tz; applyCamera(); clusterSig = null; updateClusters(); layoutLabels(currentPixelScale()); },
-      bounds: () => ({ minX: TS.minX, maxX: TS.maxX, minZ: TS.minZ, maxZ: TS.maxZ, tx: cam.tx, tz: cam.tz }),
-      labels: () => labels.filter(s => s.visible).map(s => {
-        const sp = projectToScreen(s.position.x, s.position.y, s.position.z);
-        const px = 13;
-        const w = px * s.userData.aspect;
-        return { text: s.userData.text, x: sp.x, y: sp.y, w: w, h: px, priority: s.userData.priority || 0 };
-      }),
-      resetView: resetView,
-      traffic: () => ({ on: trafficOn, busy: trafficBusy, keySaved: !!trafficKey(), incidents: incidentGroup.children.length }),
-      markers: () => {
-        updateClusters();
-        return displayMarkers.map(m => {
-          const p = markerScreen(m);
-          const stopNums = m.items.filter(i => i.kind === 'route').map(i => i.s.n).sort((a, b) => a - b);
-          return {
-            kind: m.kind, single: m.single, count: m.items.length, x: p.x, y: p.y,
-            ids: m.items.map(i => i.id),
-            label: m.single ? (m.items[0].kind === 'route' ? String(m.items[0].s.n) : m.items[0].f.id) : (m.label || ''),
-            sub: m.sub || '',
-            stops: stopNums
-          };
-        });
-      },
-      route: () => {
-        globe.sync();
-        return {
-          day: mapDay,
-          stops: routeItems.map(i => ({ n: i.s.n, lat: i.lat, lng: i.lng, anchor: i.s.anchor || null, color: '#' + i.pin.headMat.color.getHexString() })),
-          lines: routeLines.map(r => ({
-            leg: r.leg.leg, done: r.done, type: r.line.material.type,
-            color: '#' + r.line.material.color.getHexString(),
-            dashed: r.line.material.isLineDashedMaterial === true
-          }))
-        };
-      }
-    };
+    });
   }
 
 

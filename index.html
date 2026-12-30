@@ -2207,26 +2207,29 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       return s;
     }
     const labels = [];
-    function addLabel(text, lat, lng, color, scale, bold) {
+    function addLabel(text, lat, lng, color, scale, bold, priority, minor) {
       const s = textSprite(text, color, scale, bold);
       const p = xz(lat, lng);
       s.position.set(p.x, 1.4, p.z);
+      s.userData.priority = priority || 0;
+      s.userData.minor = !!minor;
+      s.userData.text = text;
       regional.add(s);
       labels.push(s);
       return s;
     }
-    (GEO_DATA.cities || []).forEach(c => addLabel(c.name, c.lat, c.lng, '#cbd5e1', 0.9, false));
-    (GEO_DATA.districts || []).forEach(c => { const lab = addLabel(c.name, c.lat, c.lng, '#67e8f9', 0.72, true); lab.userData.district = true; });
+    (GEO_DATA.cities || []).forEach(c => addLabel(c.name, c.lat, c.lng, '#cbd5e1', 0.9, false, 40, false));
+    (GEO_DATA.districts || []).forEach(c => addLabel(c.name, c.lat, c.lng, '#67e8f9', 0.72, true, 10, true));
     const ROAD_LABEL_AT = {
       'I-35': [30.02, -97.83], 'MoPac': [30.33, -97.77], 'US-183': [30.27, -97.68],
       'US-290': [30.30, -97.70], 'US-71': [30.25, -97.89], 'I-10': [29.55, -98.35],
       'SH-130': [30.28, -97.52], 'TX-360': [30.25, -97.80], 'SH-45': [30.45, -97.68]
     };
     Object.keys(ROAD_LABEL_AT).forEach(n => {
-      if (GEO_DATA.roads[n]) addLabel(n, ROAD_LABEL_AT[n][0], ROAD_LABEL_AT[n][1], '#fde68a', 0.62, true);
+      if (GEO_DATA.roads[n]) addLabel(n, ROAD_LABEL_AT[n][0], ROAD_LABEL_AT[n][1], '#fde68a', 0.62, true, 30, false);
     });
-    addLabel('Lady Bird Lake', 30.245, -97.72, '#7dd3fc', 0.55, false);
-    addLabel('Lake Travis', 30.40, -97.91, '#7dd3fc', 0.55, false);
+    addLabel('Lady Bird Lake', 30.245, -97.72, '#7dd3fc', 0.55, false, 20, true);
+    addLabel('Lake Travis', 30.40, -97.91, '#7dd3fc', 0.55, false, 20, true);
 
     const pinGroup = new THREE.Group();
     table.add(pinGroup);
@@ -2268,8 +2271,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     let clusterAnimStart = 0;
     const badgeCache = new Map();
 
-    function badgeTexture(text, kind) {
-      const key = kind + ':' + text;
+    function badgeTexture(text, kind, sub) {
+      const key = kind + ':' + text + ':' + (sub || '');
       if (badgeCache.has(key)) return badgeCache.get(key);
       const c = document.createElement('canvas');
       c.width = 128; c.height = 128;
@@ -2285,19 +2288,31 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         g.fillStyle = kind === 'failure' ? '#ef4444' : kind === 'complete' ? '#22c55e' : kind === 'incident' ? '#f59e0b' : '#14b8a6';
         g.beginPath(); g.arc(64, 64, 58, 0, Math.PI * 2); g.fill();
       }
-      g.lineWidth = 6; g.strokeStyle = kind === 'mixed' ? '#e6edf3' : 'rgba(11,15,20,.9)';
+      g.lineWidth = kind === 'failure' ? 8 : 6;
+      g.strokeStyle = kind === 'failure' ? '#ef4444' : kind === 'mixed' ? '#e6edf3' : 'rgba(11,15,20,.9)';
       g.beginPath(); g.arc(64, 64, 55, 0, Math.PI * 2); g.stroke();
       g.fillStyle = (kind === 'route' || kind === 'complete') ? '#041512' : '#ffffff';
       g.font = '800 ' + (String(text).length > 2 ? 42 : 54) + 'px ui-monospace, Menlo, monospace';
       g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.fillText(String(text), 64, 67);
+      g.fillText(String(text), 64, sub ? 58 : 67);
+      if (sub) {
+        g.fillStyle = '#0b0f14';
+        g.beginPath(); g.arc(96, 96, 22, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = '#e6edf3'; g.lineWidth = 3;
+        g.beginPath(); g.arc(96, 96, 22, 0, Math.PI * 2); g.stroke();
+        g.fillStyle = '#e6edf3';
+        g.font = '800 22px ui-monospace, Menlo, monospace';
+        g.fillText(String(sub), 96, 98);
+      }
       const tex = new THREE.CanvasTexture(c);
       badgeCache.set(key, tex);
       return tex;
     }
-    function badgeSprite(text, kind) {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(text, kind), transparent: true, depthTest: false, depthWrite: false }));
+    function badgeSprite(text, kind, sub) {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: badgeTexture(text, kind, sub), transparent: true, depthTest: false, depthWrite: false }));
       s.renderOrder = 10;
+      s.userData.label = String(text);
+      s.userData.sub = sub || '';
       return s;
     }
     function clearGroup(group) {
@@ -2435,9 +2450,14 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         it.pin.g.visible = false;
       });
       const visible = items.filter(it => it.front);
-      const threshold = cam.radius < 28 ? 26 : 34;
+      const expandStops = cam.radius < 50;
+      const threshold = expandStops ? 0 : (cam.radius < 55 ? 28 : 36);
       const groups = [];
       visible.forEach(it => {
+        if (expandStops) {
+          groups.push({ x: it.x, y: it.y, items: [it] });
+          return;
+        }
         let best = null, bestD = Infinity;
         groups.forEach(gr => {
           const d = Math.hypot(gr.x - it.x, gr.y - it.y);
@@ -2469,7 +2489,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           }
         }
       }
-      const sig = JSON.stringify(groups.map(gr => gr.items.map(it => it.id + (it.kind === 'route' && stopDone(it.day, it.s) ? 'd' : '')).join(',')));
+      const sig = JSON.stringify([expandStops ? 1 : 0, groups.map(gr => gr.items.map(it => it.id + (it.kind === 'route' && stopDone(it.day, it.s) ? 'd' : '')).join(','))]);
       if (sig === clusterSig) {
         displayMarkers.forEach(m => { if (m.single) m.obj.visible = true; });
         return;
@@ -2494,18 +2514,48 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         center.multiplyScalar(1 / gr.items.length);
         const g = new THREE.Group();
         g.position.copy(center);
-        const badge = badgeSprite(gr.items.length, displayKind);
+        const routeStops = gr.items.filter(i => i.kind === 'route').map(i => i.s.n).sort((a, b) => a - b);
+        const badgeText = routeStops.length ? String(routeStops[0]) : String(gr.items.length);
+        const badgeSub = gr.items.length > 1 ? ('×' + gr.items.length) : '';
+        const badge = badgeSprite(badgeText, displayKind, badgeSub);
         badge.position.y = 3.6;
         g.add(badge);
         g.userData.dispose = () => badge.material.dispose();
         clusterGroup.add(g);
-        displayMarkers.push({ kind: kind, items: gr.items, obj: g, badge: badge, single: false });
+        displayMarkers.push({ kind: kind, items: gr.items, obj: g, badge: badge, single: false, label: badgeText, sub: badgeSub });
       });
       clusterAnimStart = performance.now();
       const currentScale = currentPixelScale() * 5.2;
       displayMarkers.forEach(m => { m.obj.scale.setScalar(currentScale); });
     }
 
+    function overlaps(a, b) {
+      return !(a.r < b.l || a.l > b.r || a.b < b.t || a.t > b.b);
+    }
+    function layoutLabels(worldPerPx) {
+      const occupied = [];
+      displayMarkers.forEach(m => {
+        const p = markerScreen(m);
+        occupied.push({ l: p.x - 16, r: p.x + 16, t: p.y - 16, b: p.y + 16 });
+      });
+      const ranked = labels.slice().sort((a, b) => (b.userData.priority || 0) - (a.userData.priority || 0));
+      ranked.forEach(s => {
+        const minor = !!s.userData.minor;
+        if (minor && cam.radius < 26) { s.visible = false; return; }
+        if ((s.userData.priority || 0) <= 20 && cam.radius > 90) { s.visible = false; return; }
+        const px = Math.max(11, Math.min(15, 13));
+        const hgt = px * worldPerPx;
+        s.scale.set(hgt * s.userData.aspect, hgt, 1);
+        const sp = projectToScreen(s.position.x, s.position.y, s.position.z);
+        const w = px * s.userData.aspect;
+        const box = { l: sp.x - w / 2, r: sp.x + w / 2, t: sp.y - px / 2, b: sp.y + px / 2 };
+        const canvasBox = { l: 4, t: 4, r: (canvas.clientWidth || 1) - 4, b: (canvas.clientHeight || 1) - 4 };
+        const offscreen = box.r < canvasBox.l || box.l > canvasBox.r || box.b < canvasBox.t || box.t > canvasBox.b;
+        const hit = occupied.some(o => overlaps(box, o));
+        s.visible = !offscreen && !hit && sp.z < 1;
+        if (s.visible) occupied.push(box);
+      });
+    }
     function markerScreen(m) {
       const local = new THREE.Vector3(0, m.single ? 3.0 : 3.6, 0);
       m.obj.updateMatrixWorld(true);
@@ -2535,9 +2585,16 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const PHI_MIN = 0.42, PHI_MAX = 1.18;
     const cam = { tx: 0, tz: 0, radius: RADIUS_AUSTIN, theta: 0.18, phi: 0.92, vx: 0, vz: 0, vTheta: 0, vPhi: 0, vRadius: 0 };
     let anim = null;
+    function clampPan() {
+      const padX = Math.max(6, TS.w * 0.04);
+      const padZ = Math.max(6, TS.d * 0.04);
+      cam.tx = Math.max(TS.minX + padX, Math.min(TS.maxX - padX, cam.tx));
+      cam.tz = Math.max(TS.minZ + padZ, Math.min(TS.maxZ - padZ, cam.tz));
+    }
     function applyCamera() {
       cam.phi = Math.max(PHI_MIN, Math.min(PHI_MAX, cam.phi));
       cam.radius = Math.max(RADIUS_MIN, Math.min(RADIUS_MAX, cam.radius));
+      clampPan();
       const sp = Math.sin(cam.phi), cp = Math.cos(cam.phi);
       camera.position.set(
         cam.tx + cam.radius * sp * Math.sin(cam.theta),
@@ -2564,7 +2621,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     let pinchStart = 0, pinchRadius = 0, pinchAngle = 0, pinchTheta = 0;
     let lastMoveT = 0;
     canvas.addEventListener('pointerdown', e => {
-      canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture && canvas.setPointerCapture(e.pointerId); } catch (err) {}
       pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       cam.vx = cam.vz = cam.vTheta = cam.vPhi = cam.vRadius = 0;
       anim = null;
@@ -2616,7 +2673,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     function endPointer(e) {
       if (!pointers.has(e.pointerId)) return;
       pointers.delete(e.pointerId);
-      if (pointers.size === 0 && movedPx <= 8 && performance.now() - downTime < 1000 && lastTap) handleTap(lastTap.x, lastTap.y);
+      if (pointers.size === 0 && movedPx <= 10 && performance.now() - downTime < 1000 && lastTap) handleTap(lastTap.x, lastTap.y);
       if (pointers.size < 2) pinchStart = 0;
     }
     canvas.addEventListener('pointerup', endPointer);
@@ -2630,7 +2687,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
     function handleTap(cx, cy) {
       updateClusters();
-      let best = null, bestD = 32;
+      let best = null, bestD = 36;
       displayMarkers.forEach(m => {
         const p = markerScreen(m);
         let d = Math.hypot(p.x - cx, p.y - cy);
@@ -2641,18 +2698,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           const gy = rect.top + (1 - wp.y) / 2 * rect.height;
           d = Math.min(d, Math.hypot(gx - cx, gy - cy));
         }
-        const hitR = m.single ? 32 : 36;
-        if (d < Math.max(bestD, hitR) && d < bestD) { bestD = d; best = m; }
-        else if (d <= hitR && d < bestD) { bestD = d; best = m; }
+        if (d <= 36 && d < bestD) { bestD = d; best = m; }
       });
-      if (!best) {
-        // forgiving nearest-target check within 32px
-        displayMarkers.forEach(m => {
-          const p = markerScreen(m);
-          const d = Math.hypot(p.x - cx, p.y - cy);
-          if (d <= 32 && d < bestD) { bestD = d; best = m; }
-        });
-      }
       if (!best) return;
       if (best.single) openMapItem(best.items[0]);
       else openClusterPicker(best.items.slice());
@@ -2845,11 +2892,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         r.line.computeLineDistances();
         if (r.done) updateRibbon(r, worldPerPx);
       });
-      labels.forEach(s => {
-        const hgt = Math.max(1.6, Math.min(3.4, worldPerPx * 18));
-        s.scale.set(hgt * s.userData.aspect, hgt, 1);
-        if (s.userData.district) s.visible = cam.radius < 28;
-      });
+      layoutLabels(worldPerPx);
       renderer.render(scene, camera);
     }
     globe.resize();
@@ -2861,13 +2904,28 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       pins: () => pins.length,
       dist: () => cam.radius,
       camera: () => ({ tx: cam.tx, tz: cam.tz, radius: cam.radius, theta: cam.theta, phi: cam.phi }),
+      setView: (radius, tx, tz) => { anim = null; if (radius != null) cam.radius = radius; if (tx != null) cam.tx = tx; if (tz != null) cam.tz = tz; applyCamera(); clusterSig = null; updateClusters(); layoutLabels(currentPixelScale()); },
+      bounds: () => ({ minX: TS.minX, maxX: TS.maxX, minZ: TS.minZ, maxZ: TS.maxZ, tx: cam.tx, tz: cam.tz }),
+      labels: () => labels.filter(s => s.visible).map(s => {
+        const sp = projectToScreen(s.position.x, s.position.y, s.position.z);
+        const px = 13;
+        const w = px * s.userData.aspect;
+        return { text: s.userData.text, x: sp.x, y: sp.y, w: w, h: px, priority: s.userData.priority || 0 };
+      }),
       resetView: resetView,
       traffic: () => ({ on: trafficOn, busy: trafficBusy, keySaved: !!trafficKey(), incidents: incidentGroup.children.length }),
       markers: () => {
         updateClusters();
         return displayMarkers.map(m => {
           const p = markerScreen(m);
-          return { kind: m.kind, single: m.single, count: m.items.length, x: p.x, y: p.y, ids: m.items.map(i => i.id) };
+          const stopNums = m.items.filter(i => i.kind === 'route').map(i => i.s.n).sort((a, b) => a - b);
+          return {
+            kind: m.kind, single: m.single, count: m.items.length, x: p.x, y: p.y,
+            ids: m.items.map(i => i.id),
+            label: m.single ? (m.items[0].kind === 'route' ? String(m.items[0].s.n) : m.items[0].f.id) : (m.label || ''),
+            sub: m.sub || '',
+            stops: stopNums
+          };
         });
       },
       route: () => {

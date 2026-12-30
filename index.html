@@ -2009,7 +2009,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     let renderer;
     try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false }); }
     catch (e) { fallback.hidden = false; return; }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setClearColor(0x05080c, 1);
 
     const scene = new THREE.Scene();
@@ -2078,10 +2078,6 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           bctx.stroke();
         });
       }
-      Object.keys(GEO_DATA.roads).forEach(name => {
-        const major = /^(I-|MoPac|US-|SH-|TX-)/.test(name);
-        strokeSegs(GEO_DATA.roads[name], major ? 'rgba(251,191,36,0.85)' : 'rgba(125,211,252,0.7)', major ? 3.2 : 2.1);
-      });
       (GEO_DATA.lakes || []).forEach(ring => {
         if (!ring || ring.length < 3) return;
         bctx.beginPath();
@@ -2092,12 +2088,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         bctx.closePath();
         bctx.fillStyle = 'rgba(14, 80, 120, 0.55)';
         bctx.fill();
-        bctx.strokeStyle = 'rgba(56,189,248,0.7)';
-        bctx.lineWidth = 1.6;
+        bctx.strokeStyle = 'rgba(56,189,248,0.35)';
+        bctx.lineWidth = 1;
         bctx.stroke();
       });
-      strokeSegs(GEO_DATA.river, 'rgba(56,189,248,0.9)', 2.4);
-      (GEO_DATA.creeks || []).forEach(seg => strokeSegs([seg], 'rgba(56,189,248,0.55)', 1.6));
+      strokeSegs(GEO_DATA.river, 'rgba(56,189,248,0.35)', 1);
+      (GEO_DATA.creeks || []).forEach(seg => strokeSegs([seg], 'rgba(56,189,248,0.28)', 1));
     }
     function drawOfflineBase() { drawGrid(); drawVectorOverlay(); }
     drawOfflineBase();
@@ -2180,11 +2176,15 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       'SH-45': 0xa3a3a3, 'SH-130': 0xf59e0b, 'TX-360': 0xfdba74
     };
     Object.keys(GEO_DATA.roads).forEach(name => {
-      GEO_DATA.roads[name].forEach(seg => regional.add(lineFromLatLng(seg, 0.12, ROAD_COLORS[name] || 0x7dd3fc, 0.95)));
+      GEO_DATA.roads[name].forEach(seg => {
+        const road = lineFromLatLng(seg, 0.12, ROAD_COLORS[name] || 0x7dd3fc, 0.30);
+        road.renderOrder = 1;
+        regional.add(road);
+      });
     });
-    (GEO_DATA.lakes || []).forEach(ring => regional.add(lineFromLatLng(ring, 0.11, 0x1d4e79, 1)));
-    (GEO_DATA.river || []).forEach(seg => regional.add(lineFromLatLng(seg, 0.13, 0x38bdf8, 1)));
-    (GEO_DATA.creeks || []).forEach(seg => regional.add(lineFromLatLng(seg, 0.125, 0x67e8f9, 0.8)));
+    (GEO_DATA.lakes || []).forEach(ring => regional.add(lineFromLatLng(ring, 0.11, 0x1d4e79, 0.35)));
+    (GEO_DATA.river || []).forEach(seg => regional.add(lineFromLatLng(seg, 0.13, 0x38bdf8, 0.35)));
+    (GEO_DATA.creeks || []).forEach(seg => regional.add(lineFromLatLng(seg, 0.125, 0x67e8f9, 0.30)));
 
     function textSprite(text, color, scale, bold) {
       const c = document.createElement('canvas');
@@ -2741,7 +2741,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }
     paintTiles(bctx, (z, x, y) => 'https://tile.openstreetmap.org/' + z + '/' + x + '/' + y + '.png', 10)
       .then(() => {
-        bctx.fillStyle = 'rgba(5,10,16,0.62)';
+        bctx.fillStyle = 'rgba(5,10,16,0.78)';
         bctx.fillRect(0, 0, TW, TH);
         drawVectorOverlay();
         baseTex.needsUpdate = true;

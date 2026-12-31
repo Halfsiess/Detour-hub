@@ -188,23 +188,28 @@
   .mapmarker.fail span { width: 16px; height: 16px; background: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.9), 0 0 0 2px #7f1d1d; }
   .mapmarker.route span { background: #14b8a6; color: #04201c; }
   .mapmarker.route.done span { background: #22c55e; color: #05200e; }
-  .maplibregl-ctrl-bottom-right { bottom: 118px; }
+  .maplibregl-ctrl-bottom-right { bottom: 168px; }
   .timeline { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; background: rgba(8,12,18,.74); backdrop-filter: blur(8px); border: 1px solid rgba(148,163,184,.28); border-radius: 12px; padding: 8px 10px 9px; }
-  .timeline .trow { display: flex; align-items: center; gap: 8px; }
+  .timeline .trow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .timeline button { border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 9px; min-height: 36px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
   .timeline button[aria-pressed="true"] { background: #e6edf3; color: #0b0f14; border-color: #e6edf3; font-weight: 700; }
   .countpill { flex: 1 1 auto; min-width: 0; color: #e6edf3; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .sliderwrap { position: relative; margin-top: 8px; height: 28px; }
-  .sliderwrap input[type=range] { width: 100%; margin: 8px 0 0; accent-color: #f59e0b; }
-  .fsdticks { position: absolute; left: 8px; right: 8px; top: 0; height: 14px; pointer-events: none; }
-  .fsdtick { pointer-events: auto; position: absolute; top: 0; width: 12px; height: 14px; margin-left: -6px; border: 0; padding: 0; background: transparent; cursor: pointer; }
-  .fsdtick::before { content: ""; display: block; width: 2px; height: 12px; margin: 0 auto; background: #fbbf24; border-radius: 1px; box-shadow: 0 0 4px rgba(251,191,36,.8); }
-  .ticklabel { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); background: #111827; color: #fde68a; border: 1px solid #92400e; border-radius: 6px; padding: 2px 6px; font-size: 11px; white-space: nowrap; pointer-events: none; z-index: 2; }
-  .ticklabel[hidden] { display: none; }
-  .maphint { bottom: 98px; }
+  .notchrow { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; margin-top: 8px; }
+  .timeline .notch { min-height: 44px; min-width: 44px; padding: 4px 2px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+  .notch .nv { font-size: 10px; font-weight: 700; line-height: 1.1; }
+  .notch .nd { font-size: 9px; color: var(--muted); line-height: 1.1; }
+  .notch[aria-pressed="true"] .nd { color: #334155; }
+  .releasecard { position: absolute; z-index: 7; max-width: min(280px, calc(100% - 16px)); background: rgba(17,24,39,.94); color: #fde68a; border: 1px solid #92400e; border-radius: 10px; padding: 7px 9px; font-size: 12px; line-height: 1.35; pointer-events: none; }
+  .releasecard[hidden] { display: none; }
+  .releasecard .rc-title { font-weight: 700; color: #fef3c7; }
+  .releasecard .rc-note, .releasecard .rc-count { color: #fde68a; }
+  .maphint { bottom: 148px; }
+  .spidermark { width: 44px; height: 44px; }
+  .clusterring { width: 44px; height: 44px; pointer-events: none; }
   @media (max-width: 520px) {
     .countpill { white-space: normal; line-height: 1.25; font-size: 11px; }
     .timeline .trow { align-items: flex-start; }
+    .notch .nv { font-size: 9px; }
   }
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
@@ -232,17 +237,16 @@
       </div>
       <div class="hudnotice" id="hudNotice" hidden></div>
       <div class="maphint">drag to pan · pinch to zoom · tap a pin or cluster</div>
+      <div class="releasecard" id="releaseCard" hidden></div>
       <div class="timeline" id="timeline">
         <div class="trow">
           <button type="button" id="btnPlay" aria-pressed="false">Play</button>
           <button type="button" id="btnAllDates" aria-pressed="true">All Dates</button>
+          <button type="button" id="btnCumulative" aria-pressed="true">Cumulative</button>
+          <button type="button" id="btnIsolated" aria-pressed="false">Isolated Build</button>
           <div class="countpill" id="countPill">Showing 0 / 0 failures</div>
         </div>
-        <div class="sliderwrap">
-          <div class="fsdticks" id="fsdTicks"></div>
-          <div class="ticklabel" id="tickLabel" hidden></div>
-          <input type="range" id="dateSlider" min="0" max="1" value="1" step="1" aria-label="failure date">
-        </div>
+        <div class="notchrow" id="notchRow" role="group" aria-label="FSD release notches"></div>
       </div>
       <div class="fallback" id="globeFallback" hidden>map couldn't load (needs internet for MapLibre, or WebGL). The pin list below still works.</div>
     </div>
@@ -424,7 +428,8 @@ const FAILURES_DATA = [
   "repro_status": "untested",
   "failure_type": "wrong lane choice / intersection navigation",
   "location_confidence": "confirmed",
-  "fsd_version": "15.1.2 (post says 15.1.3; author corrected to 15.1.2 in a reply)"
+  "fsd_version": "15.1.2 (post says 15.1.3; author corrected to 15.1.2 in a reply)",
+  "heading": 0
  },
  {
   "id": "DET-0008",
@@ -459,19 +464,24 @@ const FAILURES_DATA = [
  }
 ];
 
-// FSD_VERSIONS: public rollout ticks for the Tab 1 timeline.
-// Shape: { version: "v15.x", date: "YYYY-MM-DD", source: "https://..." }
+// FSD_VERSIONS: public rollout notches for the Tab 1 timeline.
+// Shape: { version: "v15.x", date: "YYYY-MM-DD", source: "https://...", note: "one line from that page" }
 // Only add a row when a public tracker or news page states that version's release date.
-// On Sunday updates, open the source URL, confirm the date, then append the entry.
-// Leave this array empty if nothing can be verified; the slider then draws no ticks.
+// On Sunday updates, open the source URL, confirm the date, paraphrase the FSD note, then append the entry.
+// Leave this array empty if nothing can be verified; the slider then draws no release notches.
 const FSD_VERSIONS = [
-  { version: "v15.0.1", date: "2026-11-21", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.11/release-notes" },
-  { version: "v15.0.2", date: "2026-12-02", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.12/release-notes" },
-  { version: "v15.0.3", date: "2026-12-07", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.13/release-notes" },
-  { version: "v15.1.1", date: "2026-12-13", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.6/release-notes" },
-  { version: "v15.1.2", date: "2026-12-15", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.7/release-notes" },
-  { version: "v15.1.3", date: "2026-12-17", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.8/release-notes" }
+  { version: "v15.0.1", date: "2026-11-21", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.11/release-notes", note: "FSD v15 upgrades the driving network and adds Tesla Reality View." },
+  { version: "v15.0.2", date: "2026-12-02", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.12/release-notes", note: "Release notes remain the same as FSD v15.0.1." },
+  { version: "v15.0.3", date: "2026-12-07", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.13/release-notes", note: "Release notes remain the same as FSD v15.0.2." },
+  { version: "v15.1.1", date: "2026-12-13", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.6/release-notes", note: "Adds Home Garage to Arrival Options, plus a Reality View mini map." },
+  { version: "v15.1.2", date: "2026-12-15", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.7/release-notes", note: "Release notes remain the same as FSD v15.1.1." },
+  { version: "v15.1.3", date: "2026-12-17", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.8/release-notes", note: "Adds snow in Reality View while Santa Mode is on." }
 ];
+
+// Optional failure fields, left absent until a source supports them:
+// heading: degrees clockwise from north, only when the linked source clearly shows travel direction.
+// pass_count: observed passes through that spot. Heatmap weight is 1 / pass_count when present, otherwise 1.
+// DET-0007 heading 0 is from the author's reply: heading north out of the Randalls driveway.
 
 const ROUTE_LEGS = [
  {
@@ -1822,38 +1832,109 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   let allDates = true;
   let throughDate = DATE_MAX;
   let playTimer = null;
-  function dayNum(iso) { return Math.round(Date.parse(iso + 'T00:00:00Z') / 86400000); }
-  function isoFromDay(n) { return new Date(n * 86400000).toISOString().slice(0, 10); }
+  let notchIndex = 0;
+  let timelineMode = 'cumulative';
+  // Severity from failure_type:
+  // critical = wrong-way / opposing lane, red-arrow turn, bollard strike
+  // minor = looping, poor navigation detour, harsh braking, mid-street drop-off, lane-choice hesitation
+  function severityOf(f) {
+    const t = String(f.failure_type || '').toLowerCase();
+    if (/wrong-way|opposing lane|red left-turn|red arrow|bollard/.test(t)) return 'critical';
+    return 'minor';
+  }
+  function heatWeight(f) {
+    const n = Number(f.pass_count);
+    return (isFinite(n) && n > 0) ? (1 / n) : 1;
+  }
+  function notches() {
+    const rows = [{ version: 'pre-v15', date: '', note: 'Failures posted before the first listed v15 release.', source: '' }];
+    (FSD_VERSIONS || []).forEach(v => { if (v && v.version) rows.push(v); });
+    return rows;
+  }
+  function statedBuild(f) {
+    const m = String(f.fsd_version || '').match(/(\d+\.\d+(?:\.\d+)?)/);
+    if (!m) return null;
+    const ver = 'v' + m[1];
+    return (FSD_VERSIONS || []).find(v => v.version === ver) || null;
+  }
+  function buildOf(f) {
+    const stated = statedBuild(f);
+    if (stated) return { id: stated.version, version: stated.version, date: stated.date, note: stated.note || '', inferred: false };
+    let hit = null;
+    (FSD_VERSIONS || []).forEach(v => { if (f.date && v.date && v.date <= f.date) hit = v; });
+    if (!hit) return { id: 'pre-v15', version: 'pre-v15', date: '', note: 'Failures posted before the first listed v15 release.', inferred: true };
+    return { id: hit.version, version: hit.version, date: hit.date, note: hit.note || '', inferred: true };
+  }
+  function buildRank(id) {
+    if (id === 'pre-v15') return -1;
+    const i = (FSD_VERSIONS || []).findIndex(v => v.version === id);
+    return i;
+  }
   function shortDate(iso) {
     if (!iso) return '';
     const d = new Date(iso + 'T00:00:00Z');
     return d.toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
   }
+  function selectedNotch() { return notches()[notchIndex] || notches()[0]; }
   function inTimeline(f) {
     if (allDates) return true;
-    return !!(f.date && throughDate && f.date <= throughDate);
+    const b = buildOf(f);
+    const sel = selectedNotch();
+    if (!sel) return true;
+    if (timelineMode === 'isolated') return b.id === sel.version;
+    return buildRank(b.id) <= buildRank(sel.version);
   }
   function mapPasses(f) { return passes(f) && inTimeline(f); }
+  function buildCounts(id) {
+    const rows = FAILURES_DATA.filter(f => buildOf(f).id === id);
+    return { total: rows.length, inferred: rows.filter(f => buildOf(f).inferred).length };
+  }
   function updateCountPill() {
     const pill = document.getElementById('countPill');
     if (!pill) return;
     const total = PINNABLE.filter(passes).length;
     const shown = PINNABLE.filter(mapPasses).length;
     let text = 'Showing ' + shown + ' / ' + total + ' failures';
-    text += allDates ? ' · all dates' : ' · through ' + shortDate(throughDate);
+    if (allDates) text += ' · all dates';
+    else text += ' · ' + selectedNotch().version + (timelineMode === 'isolated' ? ' only' : ' cumulative');
     if (REVIEW.length) text += ' · ' + REVIEW.length + ' need review';
     pill.textContent = text;
   }
+  function placeReleaseCard() {
+    const card = document.getElementById('releaseCard');
+    const row = document.getElementById('notchRow');
+    const wrap = document.getElementById('mapwrap');
+    if (!card || !row || !wrap) return;
+    if (allDates) { card.hidden = true; return; }
+    const sel = selectedNotch();
+    const counts = buildCounts(sel.version);
+    const btn = row.querySelector('[data-notch="' + notchIndex + '"]');
+    card.hidden = false;
+    card.innerHTML = '<div class="rc-title">' + esc(sel.version) + (sel.date ? ' · ' + esc(shortDate(sel.date)) : '') + '</div>' +
+      '<div class="rc-note">' + esc(sel.note || '') + '</div>' +
+      '<div class="rc-count">' + counts.total + ' failure' + (counts.total === 1 ? '' : 's') + (counts.inferred ? ' · ' + counts.inferred + ' inferred' : '') + '</div>';
+    const wr = wrap.getBoundingClientRect();
+    const dock = document.getElementById('timeline').getBoundingClientRect();
+    const br = btn ? btn.getBoundingClientRect() : row.getBoundingClientRect();
+    const left = Math.max(8, Math.min(wr.width - card.offsetWidth - 8, br.left - wr.left + br.width / 2 - card.offsetWidth / 2));
+    card.style.left = left + 'px';
+    card.style.top = Math.max(8, dock.top - wr.top - card.offsetHeight - 8) + 'px';
+  }
   function syncTimelineUi() {
-    const slider = document.getElementById('dateSlider');
     const allBtn = document.getElementById('btnAllDates');
-    if (slider && DATE_MIN && DATE_MAX) {
-      slider.min = String(dayNum(DATE_MIN));
-      slider.max = String(dayNum(DATE_MAX));
-      slider.value = String(dayNum(allDates ? DATE_MAX : throughDate));
+    const cumBtn = document.getElementById('btnCumulative');
+    const isoBtn = document.getElementById('btnIsolated');
+    const row = document.getElementById('notchRow');
+    if (row) {
+      const list = notches();
+      row.style.gridTemplateColumns = 'repeat(' + list.length + ', minmax(0, 1fr))';
+      row.querySelectorAll('.notch').forEach((b, i) => b.setAttribute('aria-pressed', String(!allDates && i === notchIndex)));
     }
     if (allBtn) allBtn.setAttribute('aria-pressed', String(allDates));
+    if (cumBtn) cumBtn.setAttribute('aria-pressed', String(timelineMode === 'cumulative'));
+    if (isoBtn) isoBtn.setAttribute('aria-pressed', String(timelineMode === 'isolated'));
     updateCountPill();
+    placeReleaseCard();
   }
   function applyTimeline() {
     syncTimelineUi();
@@ -1865,62 +1946,48 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const b = document.getElementById('btnPlay');
     if (b) { b.textContent = 'Play'; b.setAttribute('aria-pressed', 'false'); }
   }
-  function startPlay() {
-    if (!DATE_MIN || !DATE_MAX) return;
-    stopPlay();
+  function selectNotch(i) {
+    const list = notches();
+    notchIndex = Math.max(0, Math.min(list.length - 1, i));
     allDates = false;
-    throughDate = DATE_MIN;
+    throughDate = list[notchIndex].date || DATE_MIN;
     applyTimeline();
+  }
+  function startPlay() {
+    const list = notches();
+    if (!list.length) return;
+    stopPlay();
+    selectNotch(0);
     const b = document.getElementById('btnPlay');
     if (b) { b.textContent = 'Pause'; b.setAttribute('aria-pressed', 'true'); }
     playTimer = setInterval(() => {
-      const next = Math.min(dayNum(DATE_MAX), dayNum(throughDate) + 7);
-      throughDate = isoFromDay(next);
-      applyTimeline();
-      if (dayNum(throughDate) >= dayNum(DATE_MAX)) stopPlay();
-    }, 800);
+      if (notchIndex >= list.length - 1) { stopPlay(); return; }
+      selectNotch(notchIndex + 1);
+      if (notchIndex >= list.length - 1) stopPlay();
+    }, 900);
   }
-  function renderFsdTicks() {
-    const box = document.getElementById('fsdTicks');
-    const label = document.getElementById('tickLabel');
-    if (!box) return;
-    box.innerHTML = '';
-    if (!DATE_MIN || !DATE_MAX || !Array.isArray(FSD_VERSIONS) || !FSD_VERSIONS.length) return;
-    const a = dayNum(DATE_MIN), b = dayNum(DATE_MAX);
-    const span = Math.max(1, b - a);
-    FSD_VERSIONS.forEach(v => {
-      if (!v || !v.date || !v.version) return;
-      if (v.date < DATE_MIN || v.date > DATE_MAX) return;
-      const tick = document.createElement('button');
-      tick.type = 'button';
-      tick.className = 'fsdtick';
-      tick.style.left = (((dayNum(v.date) - a) / span) * 100) + '%';
-      tick.title = v.version;
-      tick.setAttribute('aria-label', v.version + ' · ' + v.date);
-      function show() {
-        if (!label) return;
-        label.hidden = false;
-        label.textContent = v.version;
-        label.style.left = tick.style.left;
-      }
-      tick.addEventListener('mouseenter', show);
-      tick.addEventListener('focus', show);
-      tick.addEventListener('click', ev => { ev.preventDefault(); show(); });
-      box.appendChild(tick);
+  function renderNotches() {
+    const row = document.getElementById('notchRow');
+    if (!row) return;
+    row.innerHTML = '';
+    notches().forEach((v, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'notch';
+      b.dataset.notch = String(i);
+      b.setAttribute('aria-label', v.version + (v.date ? ' · ' + v.date : ''));
+      b.innerHTML = '<span class="nv">' + esc(v.version) + '</span><span class="nd">' + esc(v.date ? shortDate(v.date) : 'before') + '</span>';
+      b.addEventListener('click', () => { stopPlay(); selectNotch(i); });
+      row.appendChild(b);
     });
   }
   function initTimeline() {
-    renderFsdTicks();
+    renderNotches();
     syncTimelineUi();
-    const slider = document.getElementById('dateSlider');
     const playBtn = document.getElementById('btnPlay');
     const allBtn = document.getElementById('btnAllDates');
-    if (slider) slider.addEventListener('input', () => {
-      stopPlay();
-      allDates = false;
-      throughDate = isoFromDay(Number(slider.value));
-      applyTimeline();
-    });
+    const cumBtn = document.getElementById('btnCumulative');
+    const isoBtn = document.getElementById('btnIsolated');
     if (playBtn) playBtn.addEventListener('click', () => { if (playTimer) stopPlay(); else startPlay(); });
     if (allBtn) allBtn.addEventListener('click', () => {
       stopPlay();
@@ -1928,6 +1995,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (allDates) throughDate = DATE_MAX;
       applyTimeline();
     });
+    if (cumBtn) cumBtn.addEventListener('click', () => { timelineMode = 'cumulative'; if (allDates) selectNotch(notchIndex); else applyTimeline(); });
+    if (isoBtn) isoBtn.addEventListener('click', () => { timelineMode = 'isolated'; if (allDates) selectNotch(notchIndex); else applyTimeline(); });
+    window.addEventListener('resize', placeReleaseCard);
   }
   function renderChips() {
     const box = document.getElementById('chips');
@@ -1989,6 +2059,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       '<span class="typebadge ' + esc(f.type) + '">' + esc(f.type) + '</span>' +
       (f.location_confidence ? '<span class="muted small">location: ' + esc(f.location_confidence) + '</span>' : '') +
       (f.fsd_version ? '<span class="muted small">FSD ' + esc(f.fsd_version) + '</span>' : '') + '</div>' +
+      '<div class="kv"><div class="k">build</div><div class="small">' + esc(buildOf(f).version) + (buildOf(f).inferred ? ' · inferred from post date' : ' · stated in source') + '</div></div>' +
       '<div class="kv"><div class="k">summary</div><div>' + esc(f.summary) + '</div></div>' +
       '<div class="kv"><div class="k">location</div><div class="small">' + esc(f.address) + '</div><div class="coords muted small">' + esc(coord) + '</div></div>' +
       '<div class="kv"><div class="k">status</div><div class="statussel" id="statusSel">' +
@@ -2278,18 +2349,118 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       });
     }
 
+    const clusterRings = [];
+    const spiderMarkers = [];
+    let spiderOpen = false;
     function filteredFailures() {
       return PINNABLE.filter(f => mapPasses(f) && hasCoords(f.lat, f.lng));
     }
     function failureGeoJSON() {
       return {
         type: 'FeatureCollection',
-        features: filteredFailures().map(f => ({
-          type: 'Feature',
-          properties: { id: f.id, type: f.type, date: f.date || '' },
-          geometry: { type: 'Point', coordinates: [f.lng, f.lat] }
-        }))
+        features: filteredFailures().map(f => {
+          const properties = {
+            id: f.id,
+            type: f.type,
+            date: f.date || '',
+            severity: severityOf(f),
+            weight: heatWeight(f)
+          };
+          if (isNum(f.heading)) properties.heading = f.heading;
+          return {
+            type: 'Feature',
+            properties: properties,
+            geometry: { type: 'Point', coordinates: [f.lng, f.lat] }
+          };
+        })
       };
+    }
+    function clearMarkers(list) {
+      while (list.length) list.pop().remove();
+    }
+    function ringSvg(critical, minor) {
+      const total = Math.max(1, critical + minor);
+      const c = 2 * Math.PI * 16;
+      const critLen = c * (critical / total);
+      const minorLen = c * (minor / total);
+      return '<svg class="clusterring" viewBox="0 0 44 44" aria-hidden="true">' +
+        '<circle cx="22" cy="22" r="16" fill="none" stroke="#f59e0b" stroke-width="4" stroke-dasharray="' + minorLen + ' ' + (c - minorLen) + '" stroke-dashoffset="' + (-critLen) + '" transform="rotate(-90 22 22)"></circle>' +
+        '<circle cx="22" cy="22" r="16" fill="none" stroke="#ef4444" stroke-width="4" stroke-dasharray="' + critLen + ' ' + (c - critLen) + '" transform="rotate(-90 22 22)"></circle>' +
+        '</svg>';
+    }
+    function syncClusterRings() {
+      clearMarkers(clusterRings);
+      if (!map.getLayer('failure-clusters') || spiderOpen) return;
+      const seen = {};
+      map.queryRenderedFeatures({ layers: ['failure-clusters'] }).forEach(f => {
+        const id = f.properties.cluster_id;
+        if (seen[id]) return;
+        seen[id] = true;
+        const el = document.createElement('div');
+        el.innerHTML = ringSvg(Number(f.properties.critical) || 0, Number(f.properties.minor) || 0);
+        el.style.pointerEvents = 'none';
+        const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(f.geometry.coordinates).addTo(map);
+        clusterRings.push(marker);
+      });
+    }
+    function clearSpider() {
+      spiderOpen = false;
+      clearMarkers(spiderMarkers);
+      if (map.getSource('spider-legs')) map.getSource('spider-legs').setData({ type: 'FeatureCollection', features: [] });
+      if (map.getLayer('failure-points')) map.setLayoutProperty('failure-points', 'visibility', 'visible');
+      if (map.getLayer('failure-clusters')) map.setLayoutProperty('failure-clusters', 'visibility', 'visible');
+      if (map.getLayer('failure-cluster-count')) map.setLayoutProperty('failure-cluster-count', 'visibility', 'visible');
+    }
+    function spiderfy(center, leaves) {
+      clearSpider();
+      spiderOpen = true;
+      if (map.getLayer('failure-points')) map.setLayoutProperty('failure-points', 'visibility', 'none');
+      const n = leaves.length;
+      const radius = 0.00028;
+      const legFeatures = [];
+      leaves.forEach((leaf, i) => {
+        const ang = (-Math.PI / 2) + (i * 2 * Math.PI / n);
+        const lng = center[0] + (radius * Math.cos(ang)) / Math.cos(center[1] * Math.PI / 180);
+        const lat = center[1] + radius * Math.sin(ang);
+        legFeatures.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: [center, [lng, lat]] } });
+        const f = PINNABLE.find(x => x.id === leaf.properties.id);
+        const el = markerEl('fail', '', false);
+        el.classList.add('spidermark');
+        el.addEventListener('click', ev => { ev.stopPropagation(); if (f) openSheet(f); });
+        spiderMarkers.push(new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lng, lat]).addTo(map));
+      });
+      if (!map.getSource('spider-legs')) {
+        map.addSource('spider-legs', { type: 'geojson', data: { type: 'FeatureCollection', features: legFeatures } });
+        map.addLayer({
+          id: 'spider-legs',
+          type: 'line',
+          source: 'spider-legs',
+          paint: { 'line-color': '#fecaca', 'line-width': 1.25, 'line-opacity': 0.9 }
+        });
+      } else {
+        map.getSource('spider-legs').setData({ type: 'FeatureCollection', features: legFeatures });
+      }
+    }
+    function leavesSharePoint(leaves) {
+      if (!leaves.length) return false;
+      const a = leaves[0].geometry.coordinates;
+      return leaves.every(leaf => Math.abs(leaf.geometry.coordinates[0] - a[0]) < 1e-7 && Math.abs(leaf.geometry.coordinates[1] - a[1]) < 1e-7);
+    }
+    function ensureHeadingImage() {
+      if (map.hasImage('heading-arrow')) return;
+      const c = document.createElement('canvas');
+      c.width = 32; c.height = 32;
+      const ctx = c.getContext('2d');
+      ctx.translate(16, 16);
+      ctx.fillStyle = 'rgba(254,226,226,.92)';
+      ctx.beginPath();
+      ctx.moveTo(0, -12);
+      ctx.lineTo(6, 8);
+      ctx.lineTo(0, 4);
+      ctx.lineTo(-6, 8);
+      ctx.closePath();
+      ctx.fill();
+      map.addImage('heading-arrow', ctx.getImageData(0, 0, 32, 32), { pixelRatio: 2 });
     }
     function setHeatmapChip(on) {
       const b = document.getElementById('btnHeatmap');
@@ -2307,7 +2478,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           data: data,
           cluster: true,
           clusterMaxZoom: 13,
-          clusterRadius: 48
+          clusterRadius: 48,
+          clusterProperties: {
+            critical: ['+', ['case', ['==', ['get', 'severity'], 'critical'], 1, 0]],
+            minor: ['+', ['case', ['==', ['get', 'severity'], 'minor'], 1, 0]]
+          }
         });
       } else {
         map.getSource('failures').setData(data);
@@ -2325,7 +2500,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           maxzoom: 16,
           layout: { visibility: heatmapOn ? 'visible' : 'none' },
           paint: {
-            'heatmap-weight': 1,
+            'heatmap-weight': ['coalesce', ['get', 'weight'], 1],
             'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 8, 0.7, 13, 1.15],
             'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 8, 18, 13, 32, 15, 22],
             'heatmap-color': [
@@ -2336,7 +2511,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
               0.7, 'rgba(185,28,28,0.82)',
               1, 'rgba(127,29,29,0.94)'
             ],
-            'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.82, 14, 0.48, 15, 0]
+            'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.82, 14, 0.28, 14.6, 0]
           }
         });
       }
@@ -2379,11 +2554,31 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           }
         });
       }
+      ensureHeadingImage();
+      if (!map.getLayer('failure-heading')) {
+        map.addLayer({
+          id: 'failure-heading',
+          type: 'symbol',
+          source: 'failures-heat',
+          minzoom: 14,
+          filter: ['has', 'heading'],
+          layout: {
+            'icon-image': 'heading-arrow',
+            'icon-size': 0.9,
+            'icon-rotate': ['get', 'heading'],
+            'icon-rotation-alignment': 'map',
+            'icon-allow-overlap': true,
+            'icon-offset': [0, -16]
+          }
+        });
+      }
       failureLayersReady = true;
       setHeatmapVisible(heatmapOn);
+      syncClusterRings();
     }
     function syncFailureMarkers() {
       if (!map.getSource('failures') && !map.isStyleLoaded()) return;
+      if (spiderOpen) clearSpider();
       ensureFailureLayers();
       updateCountPill();
     }
@@ -2392,15 +2587,28 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!src || !feat || !feat.properties) return;
       const clusterId = feat.properties.cluster_id;
       const center = feat.geometry.coordinates;
-      function go(zoom) {
-        const next = Math.min(18, Math.max(map.getZoom() + 0.6, Number(zoom) + 0.35));
-        map.easeTo({ center: center, zoom: next, duration: 500 });
+      function afterLeaves(leaves) {
+        const maxZ = map.getMaxZoom();
+        function go(zoom) {
+          if (leavesSharePoint(leaves) || zoom > maxZ || map.getZoom() >= maxZ - 0.05) {
+            spiderfy(center, leaves);
+            return;
+          }
+          const next = Math.min(maxZ, Math.max(map.getZoom() + 0.6, Number(zoom) + 0.35));
+          map.easeTo({ center: center, zoom: next, duration: 500 });
+        }
+        try {
+          const ret = src.getClusterExpansionZoom(clusterId, (err, zoom) => {
+            if (!err && typeof zoom === 'number') go(zoom);
+          });
+          if (ret && typeof ret.then === 'function') ret.then(go).catch(() => {});
+        } catch (err) {}
       }
       try {
-        const ret = src.getClusterExpansionZoom(clusterId, (err, zoom) => {
-          if (!err && typeof zoom === 'number') go(zoom);
+        const ret = src.getClusterLeaves(clusterId, 64, 0, (err, leaves) => {
+          if (!err && leaves) afterLeaves(leaves);
         });
-        if (ret && typeof ret.then === 'function') ret.then(go).catch(() => {});
+        if (ret && typeof ret.then === 'function') ret.then(afterLeaves).catch(() => {});
       } catch (err) {}
     }
     function hitFailures(point) {
@@ -2568,11 +2776,19 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           shown: PINNABLE.filter(mapPasses).length,
           total: PINNABLE.filter(passes).length,
           pill: (document.getElementById('countPill') || {}).textContent || '',
-          ticks: document.querySelectorAll('.fsdtick').length
+          ticks: document.querySelectorAll('.notch').length,
+          notch: notchIndex,
+          mode: timelineMode,
+          version: selectedNotch().version,
+          card: (document.getElementById('releaseCard') || {}).innerText || '',
+          cardHidden: !!(document.getElementById('releaseCard') || {}).hidden
         }),
         failures: () => ({
           clustered: !!(map.getSource('failures') && map.getSource('failures')._options && map.getSource('failures')._options.cluster),
           sourceCount: filteredFailures().length,
+          rings: clusterRings.length,
+          spider: spiderMarkers.length,
+          headings: map.getLayer('failure-heading') ? map.queryRenderedFeatures({ layers: ['failure-heading'] }).map(f => f.properties.id) : [],
           clusters: map.getLayer('failure-clusters') ? map.queryRenderedFeatures({ layers: ['failure-clusters'] }).map(f => ({ count: f.properties.point_count, id: f.properties.cluster_id })) : [],
           points: map.getLayer('failure-points') ? map.queryRenderedFeatures({ layers: ['failure-points'] }).map(f => f.properties.id) : []
         }),
@@ -2615,15 +2831,34 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
 
     map.on('click', ev => {
+      if (spiderOpen) {
+        const hits = hitFailures(ev.point);
+        if (!hits.length) { clearSpider(); syncClusterRings(); return; }
+      }
       const hits = hitFailures(ev.point);
       if (!hits.length) return;
       const cluster = hits.find(f => f.properties && f.properties.cluster);
       if (cluster) { expandCluster(cluster); return; }
+      const same = hits.filter(f => f.properties && f.properties.id);
+      if (same.length > 1) {
+        const ids = {};
+        const leaves = [];
+        same.forEach(f => { if (!ids[f.properties.id]) { ids[f.properties.id] = true; leaves.push(f); } });
+        if (leaves.length > 1 && leavesSharePoint(leaves)) { spiderfy(leaves[0].geometry.coordinates, leaves); return; }
+      }
       const point = hits.find(f => f.properties && f.properties.id);
       if (!point) return;
+      const stacked = filteredFailures().filter(f => Math.abs(f.lng - point.geometry.coordinates[0]) < 1e-7 && Math.abs(f.lat - point.geometry.coordinates[1]) < 1e-7);
+      if (stacked.length > 1) {
+        spiderfy([point.geometry.coordinates[0], point.geometry.coordinates[1]], stacked.map(f => ({ properties: { id: f.id }, geometry: { coordinates: [f.lng, f.lat] } })));
+        return;
+      }
       const found = PINNABLE.find(f => f.id === point.properties.id);
       if (found) openSheet(found);
     });
+    map.on('zoomstart', () => { if (spiderOpen) clearSpider(); });
+    map.on('moveend', () => { syncClusterRings(); });
+    map.on('sourcedata', ev => { if (ev.sourceId === 'failures' && ev.isSourceLoaded) syncClusterRings(); });
     map.on('mouseenter', 'failure-clusters', () => { map.getCanvas().style.cursor = 'pointer'; });
     map.on('mouseleave', 'failure-clusters', () => { map.getCanvas().style.cursor = ''; });
     map.on('mouseenter', 'failure-points', () => { map.getCanvas().style.cursor = 'pointer'; });

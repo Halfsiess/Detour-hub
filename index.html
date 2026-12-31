@@ -201,6 +201,16 @@
   .mapmarker { width: 44px; height: 44px; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; padding: 0; cursor: pointer; }
   .mapmarker span { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 800 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 0 0 2px rgba(11,15,20,.85); }
   .mapmarker.fail span { width: 16px; height: 16px; background: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.9), 0 0 0 2px #7f1d1d; }
+  .regbadge { display: inline-block; border-radius: 999px; padding: 2px 8px; font-size: 11px; font-weight: 800; color: #1a1200; background: #f59e0b; animation: regpulse 1.2s ease-in-out infinite; }
+  @keyframes regpulse { 50% { box-shadow: 0 0 0 4px rgba(245,158,11,.35); background: #ef4444; color: #fff; } }
+  .retestlog { display: grid; gap: 6px; margin-top: 6px; }
+  .retestrow { border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .retestrow .chipsline { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .shareprompt { position: fixed; inset: 0; z-index: 80; background: rgba(0,0,0,.62); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .shareprompt[hidden] { display: none; }
+  .sharebox { width: 100%; max-width: 420px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 8px; }
+  .snapshotbar { margin: 0 0 8px; padding: 8px 10px; border: 1px solid #92400e; background: #1c1408; color: #fde68a; border-radius: 10px; display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .snapshotbar[hidden] { display: none; }
   .mapmarker.route span { background: #14b8a6; color: #04201c; }
   .mapmarker.route.done span { background: #22c55e; color: #05200e; }
   .maplibregl-ctrl-bottom-right { bottom: 168px; }
@@ -232,6 +242,11 @@
 <body>
 <header>
   <div class="brand"><h1>detour hub</h1><small id="scanInfo"></small></div>
+  <div class="maptools" style="margin-bottom:8px">
+    <button class="chip" type="button" id="btnShareSnapshot">Share Snapshot</button>
+  </div>
+  <div class="snapshotbar" id="snapshotBar" hidden><span>Viewing a shared snapshot. Local data is unchanged.</span><button class="chip" type="button" id="btnExitSnapshot">Exit snapshot</button></div>
+  <div class="small muted" id="shareNote">Snapshot links include retest notes. Anchors and the traffic key are left out.</div>
   <div class="tabs" role="tablist">
     <button role="tab" id="tabBtnMap" aria-selected="true" aria-controls="tabMap">tactical map</button>
     <button role="tab" id="tabBtnRoute" aria-selected="false" aria-controls="tabRoute">work route checklist</button>
@@ -262,7 +277,17 @@
       <div class="statline" id="statTotal"></div>
       <div class="statline" id="statPass"></div>
       <div class="statline" id="statOpen"></div>
+      <div class="statline" id="statRegress"></div>
+      <div class="small muted" id="shareLen"></div>
     </div>
+  <div class="shareprompt" id="sharePrompt" hidden>
+    <div class="sharebox">
+      <div id="sharePromptText">A shared snapshot is ready.</div>
+      <button class="btn primary" type="button" id="btnViewSnapshot">View Snapshot</button>
+      <button class="btn" type="button" id="btnImportSnapshot">Import Results</button>
+      <button class="btn" type="button" id="btnCancelSnapshot">Cancel</button>
+    </div>
+  </div>
     <div class="chips mapdays" id="mapDays" role="group" aria-label="show route day on map"></div>
     <div class="chips" id="chips" role="group" aria-label="filters"></div>
     <div class="mapwrap" id="mapwrap">
@@ -1813,49 +1838,90 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   function statusOf(f) {
     const latest = latestAnyRetest(f.id);
-    if (latest && (latest.status === 'handled' || latest.status === 'still_fails')) return latest.status;
+    if (latest && (latest.result === 'handled' || latest.result === 'still_fails')) return latest.result;
     const s = normalizeStatus(store.get(STATUS_KEY(f.id)));
     if (s) return s;
     return normalizeStatus(f.repro_status) || 'untested';
   }
   function statusDate(f) {
     const latest = latestAnyRetest(f.id);
-    if (latest && (latest.status === 'handled' || latest.status === 'still_fails')) return latest.date || '';
+    if (latest && (latest.result === 'handled' || latest.result === 'still_fails')) return latest.date || '';
     if (statusOf(f) === 'untested') return '';
     if (normalizeStatus(store.get(STATUS_KEY(f.id)))) return store.get(STATUS_DATE_KEY(f.id)) || '';
     return f.repro_date || '';
   }
   const RETEST_KEY = 'detour.retests';
   const RETEST_STATUS = ['handled', 'still_fails', 'could_not_reproduce'];
+  let snapshotRetests = null;
+  function normalizeRetest(e) {
+    if (!e || typeof e.det_id !== 'string') return null;
+    const version = typeof e.version === 'string' ? e.version : (typeof e.build === 'string' ? e.build : '');
+    const result = typeof e.result === 'string' ? e.result : e.status;
+    const date = typeof e.date === 'string' ? e.date : '';
+    if (!version || RETEST_STATUS.indexOf(result) < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    const notes = typeof e.notes === 'string' ? e.notes.slice(0, 200) : '';
+    return { det_id: e.det_id, date: date, version: version, result: result, notes: notes, build: version, status: result };
+  }
   function readRetests() {
+    if (snapshotRetests) return snapshotRetests.map(normalizeRetest).filter(Boolean);
     try {
       const raw = store.get(RETEST_KEY);
       const arr = raw ? JSON.parse(raw) : [];
       if (!Array.isArray(arr)) return [];
-      return arr.filter(e => e && typeof e.det_id === 'string' && typeof e.build === 'string' && RETEST_STATUS.indexOf(e.status) >= 0 && typeof e.date === 'string');
+      return arr.map(normalizeRetest).filter(Boolean);
     } catch (e) { return []; }
   }
-  function writeRetests(rows) { store.set(RETEST_KEY, JSON.stringify(rows)); }
-  function latestRetest(detId, build) {
-    const rows = readRetests().filter(e => e.det_id === detId && e.build === build && e.build !== 'unknown');
-    if (!rows.length) return null;
-    return rows[rows.length - 1];
+  function writeRetests(rows) {
+    if (snapshotRetests) return;
+    store.set(RETEST_KEY, JSON.stringify(rows.map(e => ({ det_id: e.det_id, date: e.date, version: e.version, result: e.result, notes: e.notes || '' }))));
   }
-  function latestAnyRetest(detId) {
-    const rows = readRetests().filter(e => e.det_id === detId && e.build !== 'unknown');
+  function versionRank(version) {
+    if (version === 'unknown' || version === 'pre-v15') return -1;
+    const i = (FSD_VERSIONS || []).findIndex(v => v.version === version);
+    return i < 0 ? 0 : i;
+  }
+  function sortedRetests(detId) {
+    return readRetests().filter(e => e.det_id === detId).sort((a, b) => a.date.localeCompare(b.date) || (versionRank(a.version) - versionRank(b.version)));
+  }
+  function latestRetest(detId, build) {
+    const rows = sortedRetests(detId).filter(e => e.version === build && e.version !== 'unknown');
     return rows.length ? rows[rows.length - 1] : null;
   }
-  function recordRetest(detId, build, status) {
+  function latestAnyRetest(detId) {
+    const rows = sortedRetests(detId).filter(e => e.version !== 'unknown');
+    return rows.length ? rows[rows.length - 1] : null;
+  }
+  // Regression: walk tested retests in date order, then FSD_VERSIONS order.
+  // Ignore could_not_reproduce. Flag when the latest tested result is still_fails
+  // and the previous tested result was handled (pass, then fail).
+  function isRegression(detId) {
+    const tested = sortedRetests(detId).filter(e => e.version !== 'unknown' && (e.result === 'handled' || e.result === 'still_fails'));
+    if (tested.length < 2) return false;
+    const latest = tested[tested.length - 1];
+    const prev = tested[tested.length - 2];
+    return latest.result === 'still_fails' && prev.result === 'handled';
+  }
+  function recordRetest(detId, build, status, notes, date) {
     const rows = readRetests();
-    rows.push({ det_id: detId, build: build, status: status, date: localDateStr() });
+    rows.push({ det_id: detId, date: date || localDateStr(), version: build, result: status, notes: String(notes || '').slice(0, 200) });
     writeRetests(rows);
     if (status === 'handled' || status === 'still_fails') {
       store.set(STATUS_KEY(detId), status);
-      store.set(STATUS_DATE_KEY(detId), localDateStr());
+      store.set(STATUS_DATE_KEY(detId), date || localDateStr());
     } else {
       store.set(STATUS_KEY(detId), 'untested');
       store.del(STATUS_DATE_KEY(detId));
     }
+  }
+  function migrateRetestShape() {
+    if (snapshotRetests) return;
+    const raw = store.get(RETEST_KEY);
+    if (!raw) return;
+    try {
+      const arr = JSON.parse(raw);
+      if (!Array.isArray(arr)) return;
+      if (arr.some(e => e && (e.build || e.status) && !e.version)) writeRetests(arr.map(normalizeRetest).filter(Boolean));
+    } catch (e) {}
   }
   function migrateLegacyStatuses() {
     FAILURES_DATA.forEach(f => {
@@ -1869,10 +1935,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const n = normalizeStatus(store.get(STATUS_KEY(f.id)));
       if (n !== 'handled' && n !== 'still_fails') return;
       if (rows.some(e => e.det_id === f.id)) return;
-      rows.push({ det_id: f.id, build: 'unknown', status: n, date: store.get(STATUS_DATE_KEY(f.id)) || localDateStr() });
+      rows.push({ det_id: f.id, version: 'unknown', result: n, notes: '', date: store.get(STATUS_DATE_KEY(f.id)) || localDateStr() });
       changed = true;
     });
     if (changed) writeRetests(rows);
+    migrateRetestShape();
   }
   // Compare colors use the latest retest logged for Build A and Build B. Entries with build "unknown" are ignored.
   // Green / Fixed: failed on A, handled on B. No A retest counts as the original reported failure.
@@ -1881,12 +1948,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   // Slate / Untested: no B retest, or B is could_not_reproduce, or the pair matches none of the rules above.
   function compareState(f, buildA, buildB) {
     const b = latestRetest(f.id, buildB);
-    if (!b || b.status === 'could_not_reproduce') return 'untested';
+    if (!b || b.result === 'could_not_reproduce') return 'untested';
     const a = latestRetest(f.id, buildA);
-    const aFailed = !a || a.status === 'still_fails';
-    if (b.status === 'handled' && aFailed) return 'fixed';
-    if (b.status === 'still_fails' && aFailed) return 'persistent';
-    if (b.status === 'still_fails' && a && (a.status === 'handled' || a.status === 'could_not_reproduce')) return 'regression';
+    const aFailed = !a || a.result === 'still_fails';
+    if (b.result === 'handled' && aFailed) return 'fixed';
+    if (b.result === 'still_fails' && aFailed) return 'persistent';
+    if (b.result === 'still_fails' && a && (a.result === 'handled' || a.result === 'could_not_reproduce')) return 'regression';
     return 'untested';
   }
   function isPinnable(f) { return isNum(f.lat) && isNum(f.lng) && realUrl(f.source_url); }
@@ -1914,9 +1981,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
   // ---------- filters ----------
   let filter = 'all';
-  const FILTERS = [['all', 'All'], ['customer', 'Customer'], ['robotaxi', 'Robotaxi'], ['untested', 'Untested'], ['handled', 'Handled'], ['still_fails', 'Still Fails']];
+  const FILTERS = [['all', 'All'], ['customer', 'Customer'], ['robotaxi', 'Robotaxi'], ['untested', 'Untested'], ['handled', 'Handled'], ['still_fails', 'Still Fails'], ['regressions', 'Regressions']];
   function matches(f, k) {
     if (k === 'all') return true;
+    if (k === 'regressions') return isRegression(f.id);
     if (VALID_STATUS.indexOf(k) >= 0) return statusOf(f) === k;
     return f.type === k;
   }
@@ -2122,7 +2190,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     PINNABLE.filter(mapPasses).forEach(f => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.innerHTML = '<span class="dot"></span>' + esc(f.id) + ' · ' + esc(f.title);
+      b.innerHTML = '<span class="dot"></span>' + esc(f.id) + ' · ' + esc(f.title) + (isRegression(f.id) ? ' <span class="regbadge">Regression</span>' : '');
       b.addEventListener('click', () => openSheet(f));
       box.appendChild(b);
     });
@@ -2162,40 +2230,74 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       '<div class="meta"><span class="muted small">' + esc(f.date) + (f.date_note ? ' (' + esc(f.date_note) + ')' : '') + '</span>' +
       '<span class="typebadge ' + esc(f.type) + '">' + esc(f.type) + '</span>' +
       (f.location_confidence ? '<span class="muted small">location: ' + esc(f.location_confidence) + '</span>' : '') +
-      (f.fsd_version ? '<span class="muted small">FSD ' + esc(f.fsd_version) + '</span>' : '') + '</div>' +
+      (f.fsd_version ? '<span class="muted small">FSD ' + esc(f.fsd_version) + '</span>' : '') +
+      (isRegression(f.id) ? '<span class="regbadge">Regression</span>' : '') + '</div>' +
       '<div class="kv"><div class="k">build</div><div class="small">' + esc(buildOf(f).version) + (buildOf(f).inferred ? ' · inferred from post date' : ' · stated in source') + '</div></div>' +
       '<div class="kv"><div class="k">summary</div><div>' + esc(f.summary) + '</div></div>' +
       '<div class="kv"><div class="k">location</div><div class="small">' + esc(f.address) + '</div><div class="coords muted small">' + esc(coord) + '</div></div>' +
-      '<div class="kv"><div class="k">retest build</div><select class="buildpick" id="retestBuild" aria-label="retest build">' +
-        (FSD_VERSIONS || []).map(v => '<option value="' + esc(v.version) + '">' + esc(v.version) + '</option>').join('') +
-      '</select></div>' +
-      '<div class="kv"><div class="k">status</div><div class="statussel" id="statusSel">' +
-        [['handled', 'Handled'], ['still_fails', 'Still Fails'], ['could_not_reproduce', 'Could Not Reproduce'], ['untested', 'Untested']].map(pair => '<button type="button" data-status="' + pair[0] + '" aria-pressed="' + (pair[0] === st) + '">' + pair[1] + '</button>').join('') +
-      '</div><div class="muted small" id="statusDate" style="margin-top:5px">' + (statusDate(f) ? 'recorded ' + esc(statusDate(f)) : '') + '</div></div>' +
+      '<div class="kv"><div class="k">retest history</div><div class="retestlog" id="retestLog"></div>' +
+        '<button class="btn" type="button" id="btnLogRetest">Log Retest</button>' +
+        '<div id="retestForm" hidden>' +
+          '<label class="small">date <input class="buildpick" id="retestDate" type="date"></label>' +
+          '<label class="small">version <select class="buildpick" id="retestBuild" aria-label="retest build">' +
+            (FSD_VERSIONS || []).map(v => '<option value="' + esc(v.version) + '">' + esc(v.version) + '</option>').join('') +
+          '</select></label>' +
+          '<div class="statussel" id="statusSel">' +
+            [['handled', 'Handled'], ['still_fails', 'Still Fails'], ['could_not_reproduce', 'Could Not Reproduce']].map(pair => '<button type="button" data-status="' + pair[0] + '">' + pair[1] + '</button>').join('') +
+          '</div>' +
+          '<textarea id="retestNotes" maxlength="200" placeholder="optional note, up to 200 characters" aria-label="retest note"></textarea>' +
+        '</div>' +
+        '<div class="muted small" id="statusDate" style="margin-top:5px">' + (statusDate(f) ? 'recorded ' + esc(statusDate(f)) : '') + '</div></div>' +
       '<div class="kv"><div class="k">source</div><a class="src small" target="_blank" rel="noopener noreferrer" href="' + esc(f.source_url) + '">' + esc(f.source_url) + '</a></div>' +
       '<div class="actions">' +
         '<button class="btn" type="button" id="btnCopyLoc">Copy Coords/Address</button>' +
+        '<button class="btn" type="button" id="btnSharePin">Share Pin</button>' +
         '<a class="btn primary" target="_blank" rel="noopener noreferrer" href="' + esc(mapsPin(f.lat, f.lng)) + '">Open in Google Maps</a>' +
       '</div>';
+    function paintHistory() {
+      const box = document.getElementById('retestLog');
+      if (!box) return;
+      const rows = sortedRetests(f.id).slice().reverse();
+      box.innerHTML = rows.length ? rows.map((e, i) => '<div class="retestrow"><div class="chipsline"><span class="muted small">' + esc(e.date) + '</span><span class="typebadge">' + esc(e.version) + '</span><span class="typebadge">' + esc(e.result.replace(/_/g, ' ')) + '</span>' +
+        (snapshotRetests ? '' : '<button type="button" class="chip" data-del="' + i + '">Delete</button>') + '</div>' +
+        (e.notes ? '<div class="small">' + esc(e.notes) + '</div>' : '') + '</div>').join('') : '<div class="muted small">no retests logged</div>';
+      box.querySelectorAll('button[data-del]').forEach(btn => btn.addEventListener('click', () => {
+        const newestFirst = sortedRetests(f.id).slice().reverse();
+        const target = newestFirst[Number(btn.dataset.del)];
+        const all = readRetests();
+        const idx = all.findIndex(e => e.det_id === target.det_id && e.date === target.date && e.version === target.version && e.result === target.result && (e.notes || '') === (target.notes || ''));
+        if (idx >= 0) { all.splice(idx, 1); writeRetests(all); }
+        openSheet(f);
+        renderChips(); renderPinList(); globe.applyFilter(); renderCompare(); renderStats();
+      }));
+    }
+    paintHistory();
     const buildSel = document.getElementById('retestBuild');
     if (buildSel && FSD_VERSIONS.length) buildSel.value = FSD_VERSIONS[FSD_VERSIONS.length - 1].version;
+    const dateInput = document.getElementById('retestDate');
+    if (dateInput) dateInput.value = localDateStr();
+    document.getElementById('btnLogRetest').addEventListener('click', () => {
+      const form = document.getElementById('retestForm');
+      form.hidden = !form.hidden;
+    });
     document.getElementById('statusSel').addEventListener('click', ev => {
       const b = ev.target.closest('button[data-status]');
       if (!b) return;
+      if (snapshotRetests) { toast('snapshot is read-only'); return; }
       const v = b.dataset.status;
       const build = (document.getElementById('retestBuild') || {}).value || (FSD_VERSIONS.length ? FSD_VERSIONS[FSD_VERSIONS.length - 1].version : 'unknown');
-      if (v === 'untested') {
-        store.set(STATUS_KEY(f.id), 'untested');
-        store.del(STATUS_DATE_KEY(f.id));
-      } else {
-        recordRetest(f.id, build, v);
-      }
-      document.querySelectorAll('#statusSel button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-      document.getElementById('statusDate').textContent = statusDate(f) ? 'recorded ' + statusDate(f) : '';
+      const date = (document.getElementById('retestDate') || {}).value || localDateStr();
+      const notes = (document.getElementById('retestNotes') || {}).value || '';
+      recordRetest(f.id, build, v, notes, date);
+      openSheet(f);
       renderChips(); renderPinList(); updateCountPill(); globe.applyFilter();
       if (typeof renderCompare === 'function') renderCompare();
       if (typeof renderStats === 'function') renderStats();
       toast('saved: ' + (v === 'could_not_reproduce' ? 'Could Not Reproduce' : (STATUS_LABEL[v] || v)) + ' · ' + build);
+    });
+    document.getElementById('btnSharePin').addEventListener('click', () => {
+      const link = location.origin + location.pathname + '#pin=' + encodeURIComponent(f.id);
+      copyWithFeedback(link, 'pin link copied');
     });
     document.getElementById('btnCopyLoc').addEventListener('click', () => {
       copyWithFeedback(f.address + ' (' + coord + ')', 'copied address + coords');
@@ -2480,7 +2582,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
             date: f.date || '',
             severity: severityOf(f),
             weight: heatWeight(f),
-            compare: compareOn ? compareState(f, compareBuildA, compareBuildB) : 'off'
+            compare: compareOn ? compareState(f, compareBuildA, compareBuildB) : 'off',
+            regression: isRegression(f.id) ? 1 : 0
           };
           if (isNum(f.heading)) properties.heading = f.heading;
           return {
@@ -2514,6 +2617,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         seen[id] = true;
         const el = document.createElement('div');
         el.innerHTML = ringSvg(Number(f.properties.critical) || 0, Number(f.properties.minor) || 0);
+        if (Number(f.properties.regression) > 0) el.classList.add('regbadge');
         el.style.pointerEvents = 'none';
         const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(f.geometry.coordinates).addTo(map);
         clusterRings.push(marker);
@@ -2597,7 +2701,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           clusterRadius: 48,
           clusterProperties: {
             critical: ['+', ['case', ['==', ['get', 'severity'], 'critical'], 1, 0]],
-            minor: ['+', ['case', ['==', ['get', 'severity'], 'minor'], 1, 0]]
+            minor: ['+', ['case', ['==', ['get', 'severity'], 'minor'], 1, 0]],
+            regression: ['+', ['case', ['==', ['get', 'regression'], 1], 1, 0]]
           }
         });
       } else {
@@ -2664,8 +2769,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           paint: {
             'circle-color': ['match', ['get', 'compare'], 'fixed', '#22c55e', 'persistent', '#ef4444', 'regression', '#f59e0b', 'untested', '#64748b', '#ef4444'],
             'circle-radius': 8,
-            'circle-stroke-width': 2,
-            'circle-stroke-color': '#7f1d1d',
+            'circle-stroke-color': ['case', ['==', ['get', 'regression'], 1], '#f59e0b', '#7f1d1d'],
+            'circle-stroke-width': ['case', ['==', ['get', 'regression'], 1], 4, 2],
             'circle-opacity': 0.95
           }
         });
@@ -3374,14 +3479,17 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       }).join('\n');
     }
     const builds = [];
-    rows.forEach(e => { if (builds.indexOf(e.build) < 0) builds.push(e.build); });
+    rows.forEach(e => { if (builds.indexOf(e.version) < 0) builds.push(e.version); });
     return builds.map(build => {
-      const lines = rows.filter(e => e.build === build).map(e => {
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 7);
+      const cut = cutoff.toISOString().slice(0, 10);
+      const lines = rows.filter(e => e.version === build && e.date >= cut).map(e => {
         const f = FAILURES_DATA.find(x => x.id === e.det_id);
-        const label = e.status === 'still_fails' ? 'still fails' : e.status.replace(/_/g, ' ');
-        return [e.det_id, f ? shortPlace(f) : e.det_id, label, e.date || 'date unknown'].join(' | ');
+        const label = e.result === 'still_fails' ? 'still fails' : e.result.replace(/_/g, ' ');
+        return [e.det_id, f ? shortPlace(f) : e.det_id, label, e.date || 'date unknown'].concat(e.notes ? [e.notes] : []).join(' | ');
       });
-      return build + '\n' + lines.join('\n');
+      return build + '\n' + (lines.join('\n') || 'no retests in the last 7 days');
     }).join('\n\n');
   }
   document.getElementById('btnResults').addEventListener('click', () => {
@@ -3475,9 +3583,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         try { rows = JSON.parse(v); } catch (e) { throw new Error('invalid retest log'); }
         if (!Array.isArray(rows)) throw new Error('invalid retest log');
         rows.forEach(e => {
-          if (!e || typeof e.det_id !== 'string' || typeof e.build !== 'string' || RETEST_STATUS.indexOf(e.status) < 0 || !validDate(e.date)) throw new Error('invalid retest entry');
+          if (!normalizeRetest(e)) throw new Error('invalid retest entry');
         });
-        clean[k] = JSON.stringify(rows);
+        clean[k] = JSON.stringify(rows.map(normalizeRetest).filter(Boolean).map(e => ({ det_id: e.det_id, date: e.date, version: e.version, result: e.result, notes: e.notes || '' })));
       }
       else if (/^detour\.done\.\d{4}-\d{2}-\d{2}\.\d+$/.test(k)) {
         if (v !== '1' && v !== '0') throw new Error('invalid checkbox for ' + k);
@@ -3606,14 +3714,14 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     FAILURES_DATA.forEach(f => {
       const latest = latestAnyRetest(f.id);
       if (!latest) return;
-      if (latest.status === 'handled') handled++;
-      else if (latest.status === 'still_fails') failed++;
+      if (latest.result === 'handled') handled++;
+      else if (latest.result === 'still_fails') failed++;
     });
     const tested = handled + failed;
     document.getElementById('statPass').textContent = tested ? ('pass rate after retests ' + Math.round(handled / tested * 100) + '% (' + handled + '/' + tested + ')') : 'pass rate after retests — (0 tested)';
     const unresolved = PINNABLE.filter(f => {
       const latest = latestAnyRetest(f.id);
-      return !latest || latest.status !== 'handled';
+      return !latest || latest.result !== 'handled';
     }).sort((a, b) => String(a.date).localeCompare(String(b.date)))[0];
     const openEl = document.getElementById('statOpen');
     if (!unresolved) openEl.textContent = 'longest-standing unresolved pin: none';
@@ -3624,6 +3732,19 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.textContent = 'longest-standing unresolved pin: ' + unresolved.id + ' · ' + daysOpen(unresolved.date) + ' days open';
       b.addEventListener('click', () => { if (globe.focusFailure) globe.focusFailure(unresolved.id); else openSheet(unresolved); });
       openEl.appendChild(b);
+    }
+    const regN = FAILURES_DATA.filter(f => isRegression(f.id)).length;
+    const regEl = document.getElementById('statRegress');
+    if (regEl) {
+      regEl.innerHTML = '';
+      const rb = document.createElement('button');
+      rb.type = 'button';
+      rb.textContent = 'Regressions: ' + regN;
+      rb.addEventListener('click', () => {
+        filter = 'regressions';
+        renderChips(); renderPinList(); updateCountPill(); globe.applyFilter();
+      });
+      regEl.appendChild(rb);
     }
   }
   function searchHits(q) {
@@ -3694,7 +3815,158 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     const input = document.getElementById('mapSearch');
     if (input) input.addEventListener('input', renderSearch);
+    const shareBtn = document.getElementById('btnShareSnapshot');
+    if (shareBtn) shareBtn.addEventListener('click', () => { shareSnapshot(); });
+    const exitBtn = document.getElementById('btnExitSnapshot');
+    if (exitBtn) exitBtn.addEventListener('click', exitSnapshot);
   }
+
+  function b64urlFromBytes(bytes) {
+    let s = '';
+    bytes.forEach(b => { s += String.fromCharCode(b); });
+    return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+  function bytesFromB64url(text) {
+    const pad = text.replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(pad + '==='.slice((pad.length + 3) % 4));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+  async function compressPayload(text) {
+    if (window.CompressionStream) {
+      const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      const buf = await new Response(stream).arrayBuffer();
+      return 'z.' + b64urlFromBytes(new Uint8Array(buf));
+    }
+    return 'u.' + b64urlFromBytes(new TextEncoder().encode(text));
+  }
+  async function decompressPayload(encoded) {
+    if (encoded.indexOf('z.') === 0) {
+      const bytes = bytesFromB64url(encoded.slice(2));
+      const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return await new Response(stream).text();
+    }
+    if (encoded.indexOf('u.') === 0) return new TextDecoder().decode(bytesFromB64url(encoded.slice(2)));
+    throw new Error('bad payload');
+  }
+  function snapshotState() {
+    return {
+      v: 1,
+      filter: filter,
+      mapDay: mapDay,
+      allDates: allDates,
+      notch: notchIndex,
+      mode: timelineMode,
+      heatmap: !!(document.getElementById('btnHeatmap') && document.getElementById('btnHeatmap').getAttribute('aria-pressed') === 'true'),
+      compare: compareOn,
+      compareA: compareBuildA,
+      compareB: compareBuildB,
+      compareFilter: compareFilter,
+      ids: PINNABLE.filter(mapPasses).map(f => f.id),
+      retests: readRetests().map(e => ({ det_id: e.det_id, date: e.date, version: e.version, result: e.result, notes: e.notes || '' }))
+    };
+  }
+  async function shareSnapshot() {
+    try {
+      const encoded = await compressPayload(JSON.stringify(snapshotState()));
+      const link = location.origin + location.pathname + '#share=' + encoded;
+      const note = document.getElementById('shareLen');
+      if (note) note.textContent = 'snapshot length ' + link.length + (link.length > 8000 ? ' · some apps may truncate this link' : '') + ' · retest notes are included';
+      copyWithFeedback(link, link.length > 8000 ? 'snapshot copied; some apps may truncate it' : 'snapshot link copied');
+    } catch (e) {
+      toast('could not build snapshot');
+    }
+  }
+  let pendingShare = null;
+  function showSharePrompt(payload) {
+    pendingShare = payload;
+    const prompt = document.getElementById('sharePrompt');
+    const text = document.getElementById('sharePromptText');
+    if (text) text.textContent = 'View this shared snapshot, or import its retest results.';
+    if (prompt) prompt.hidden = false;
+  }
+  function applySnapshotView(payload) {
+    snapshotRetests = Array.isArray(payload.retests) ? payload.retests : [];
+    if (payload.filter) filter = payload.filter;
+    if (typeof payload.allDates === 'boolean') allDates = payload.allDates;
+    if (typeof payload.notch === 'number') notchIndex = payload.notch;
+    if (payload.mode === 'isolated' || payload.mode === 'cumulative') timelineMode = payload.mode;
+    if (payload.mapDay) mapDay = payload.mapDay;
+    compareOn = !!payload.compare;
+    if (payload.compareA) compareBuildA = payload.compareA;
+    if (payload.compareB) compareBuildB = payload.compareB;
+    if (payload.compareFilter) compareFilter = payload.compareFilter;
+    const bar = document.getElementById('snapshotBar');
+    if (bar) bar.hidden = false;
+    renderChips(); renderPinList(); renderMapDays(); updateCountPill();
+    renderCompare(); renderStats();
+    if (globe.applyFilter) globe.applyFilter();
+    if (payload.heatmap && globe.applyFilter) {
+      const heat = document.getElementById('btnHeatmap');
+      if (heat && heat.getAttribute('aria-pressed') !== 'true') heat.click();
+    }
+  }
+  function exitSnapshot() {
+    snapshotRetests = null;
+    const bar = document.getElementById('snapshotBar');
+    if (bar) bar.hidden = true;
+    filter = 'all';
+    renderChips(); renderPinList(); updateCountPill(); renderCompare(); renderStats();
+    if (globe.applyFilter) globe.applyFilter();
+    history.replaceState(null, '', location.pathname);
+  }
+  function importSnapshot(payload) {
+    const local = readRetests();
+    const seen = {};
+    local.forEach(e => { seen[[e.det_id, e.date, e.version, e.result, e.notes || ''].join('|')] = true; });
+    (payload.retests || []).forEach(raw => {
+      const e = normalizeRetest(raw);
+      if (!e) return;
+      const key = [e.det_id, e.date, e.version, e.result, e.notes || ''].join('|');
+      if (seen[key]) return;
+      seen[key] = true;
+      local.push(e);
+    });
+    writeRetests(local);
+    renderChips(); renderPinList(); renderCompare(); renderStats();
+    if (globe.applyFilter) globe.applyFilter();
+    toast('shared retests imported');
+  }
+  async function handleHash() {
+    const hash = location.hash || '';
+    if (hash.indexOf('#pin=') === 0) {
+      const id = decodeURIComponent(hash.slice(5));
+      const f = FAILURES_DATA.find(x => x.id === id);
+      if (!f) { toast('unknown pin'); return; }
+      const go = () => { if (globe.focusFailure) globe.focusFailure(f.id); else openSheet(f); };
+      if (globe.ready) go(); else setTimeout(go, 800);
+      return;
+    }
+    if (hash.indexOf('#share=') === 0) {
+      try {
+        const text = await decompressPayload(hash.slice(7));
+        const payload = JSON.parse(text);
+        if (!payload || payload.v !== 1 || !Array.isArray(payload.retests)) throw new Error('bad');
+        payload.retests.forEach(e => { if (!normalizeRetest(e)) throw new Error('bad'); });
+        showSharePrompt(payload);
+      } catch (e) {
+        toast('that share link could not be read');
+      }
+    }
+  }
+  document.getElementById('btnViewSnapshot').addEventListener('click', () => {
+    document.getElementById('sharePrompt').hidden = true;
+    if (pendingShare) applySnapshotView(pendingShare);
+  });
+  document.getElementById('btnImportSnapshot').addEventListener('click', () => {
+    document.getElementById('sharePrompt').hidden = true;
+    if (pendingShare) importSnapshot(pendingShare);
+  });
+  document.getElementById('btnCancelSnapshot').addEventListener('click', () => {
+    document.getElementById('sharePrompt').hidden = true;
+    pendingShare = null;
+  });
 
   // ---------- boot ----------
   migrateLegacyStatuses();
@@ -3708,6 +3980,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   initExtras();
   const savedTab = store.get('detour.tab');
   showTab(savedTab === 'route' ? 'route' : 'map');
+  handleHash();
 })();
 </script>
 </body>

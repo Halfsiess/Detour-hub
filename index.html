@@ -2378,34 +2378,29 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (mini.map) setTimeout(() => {
       if (!mini.map) return;
       mini.map.resize();
-      applyTexasMinZoom(mini.map, { top: 8, bottom: 8, left: 8, right: 8 });
+      lockTexasBounds(mini.map);
     }, 40);
   }
-  const TEXAS_STATE = { west: -106.65, south: 25.84, east: -93.51, north: 36.50 };
-  const TEXAS_BOUNDS = [[-106.95, 25.54], [-93.21, 36.80]];
-  function texasOutlinePoints() {
-    return [
-      [TEXAS_STATE.west, TEXAS_STATE.south],
-      [TEXAS_STATE.west, TEXAS_STATE.north],
-      [TEXAS_STATE.east, TEXAS_STATE.south],
-      [TEXAS_STATE.east, TEXAS_STATE.north],
-      [-106.65, 31.76],
-      [-103.04, 36.50],
-      [-100.00, 36.50],
-      [-97.50, 25.90],
-      [-93.51, 29.76],
-      [-94.04, 33.55]
-    ];
+  const TEXAS_BOUNDS = [[-106.65, 25.84], [-93.51, 36.50]];
+  function mercatorY(lat) {
+    const s = Math.sin(lat * Math.PI / 180);
+    return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
   }
-  let fittingTexasZoom = false;
-  function fitTexasMinZoom(map, padding) {
-    if (!map) return 4.5;
-    fittingTexasZoom = true;
-    const pad = padding || { top: 8, bottom: 8, left: 8, right: 8 };
+  function viewInsideTexas(map, tol) {
+    const b = map.getBounds();
+    return b.getWest() >= TEXAS_BOUNDS[0][0] - tol && b.getSouth() >= TEXAS_BOUNDS[0][1] - tol && b.getEast() <= TEXAS_BOUNDS[1][0] + tol && b.getNorth() <= TEXAS_BOUNDS[1][1] + tol;
+  }
+  const texasZoomCache = new WeakMap();
+  function texasMinZoom(map) {
     const canvas = map.getCanvas();
     const width = canvas.clientWidth || canvas.width;
     const height = canvas.clientHeight || canvas.height;
-    const savedBounds = map.getMaxBounds();
+    const key = width + 'x' + height + ':' + map.getPitch().toFixed(2) + ':' + map.getBearing().toFixed(2);
+    if (texasZoomCache.get(map) && texasZoomCache.get(map).key === key) return texasZoomCache.get(map).zoom;
+    if (width < 40 || height < 40) return map.getMinZoom();
+    const dx = (TEXAS_BOUNDS[1][0] - TEXAS_BOUNDS[0][0]) / 360;
+    const dy = mercatorY(TEXAS_BOUNDS[0][1]) - mercatorY(TEXAS_BOUNDS[1][1]);
+    let zoom = Math.max(Math.log2(width / (512 * dx)), Math.log2(height / (512 * dy)));
     const saved = {
       center: map.getCenter(),
       zoom: map.getZoom(),
@@ -2413,44 +2408,33 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       bearing: map.getBearing(),
       padding: map.getPadding()
     };
-    map.setMaxBounds(null);
-    const points = texasOutlinePoints();
-    const center = [(TEXAS_STATE.west + TEXAS_STATE.east) / 2, (TEXAS_STATE.south + TEXAS_STATE.north) / 2];
-    function visible(zoom) {
-      map.jumpTo({ center: center, zoom: zoom, pitch: saved.pitch, bearing: saved.bearing, padding: pad });
-      return points.every(pt => {
-        const p = map.project(pt);
-        return p.x >= pad.left && p.x <= width - pad.right && p.y >= pad.top && p.y <= height - pad.bottom;
-      });
+    const center = [(TEXAS_BOUNDS[0][0] + TEXAS_BOUNDS[1][0]) / 2, (TEXAS_BOUNDS[0][1] + TEXAS_BOUNDS[1][1]) / 2];
+    const measurePad = { top: 8, bottom: 8, left: 8, right: 8 };
+    for (let i = 0; i < 40; i++) {
+      map.jumpTo({ center: center, zoom: zoom, pitch: 0, bearing: 0, padding: measurePad });
+      map.panBy([width, 0], { duration: 0 });
+      map.panBy([-width * 2, 0], { duration: 0 });
+      map.panBy([width, height], { duration: 0 });
+      map.panBy([0, -height * 2], { duration: 0 });
+      const fits = viewInsideTexas(map, 0.01);
+      map.panBy([0, height], { duration: 0 });
+      if (fits && viewInsideTexas(map, 0.01)) break;
+      zoom += 0.05;
     }
-    let lo = 2.5;
-    let hi = 8;
-    if (width < 40 || height < 40 || !visible(lo)) {
-      map.setMaxBounds(savedBounds || TEXAS_BOUNDS);
-      map.jumpTo(saved);
-      fittingTexasZoom = false;
-      return lo;
-    }
-    for (let i = 0; i < 16; i++) {
-      const mid = (lo + hi) / 2;
-      if (visible(mid)) lo = mid;
-      else hi = mid;
-    }
-    const fit = Math.floor(lo * 100) / 100;
-    map.jumpTo({ center: center, zoom: fit, pitch: 0, bearing: 0, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
-    const corners = [map.unproject([0, 0]), map.unproject([width, 0]), map.unproject([0, height]), map.unproject([width, height])];
-    const west = Math.min(TEXAS_BOUNDS[0][0], ...corners.map(c => c.lng)) - 0.05;
-    const south = Math.min(TEXAS_BOUNDS[0][1], ...corners.map(c => c.lat)) - 0.05;
-    const east = Math.max(TEXAS_BOUNDS[1][0], ...corners.map(c => c.lng)) + 0.05;
-    const north = Math.max(TEXAS_BOUNDS[1][1], ...corners.map(c => c.lat)) + 0.05;
-    map.setMaxBounds([[west, south], [east, north]]);
     map.jumpTo(saved);
-    fittingTexasZoom = false;
-    return fit;
+    zoom = Math.ceil(zoom * 100) / 100;
+    texasZoomCache.set(map, { key: key, zoom: zoom });
+    return zoom;
   }
-  function applyTexasMinZoom(map, padding) {
-    if (!map) return;
-    map.setMinZoom(fitTexasMinZoom(map, padding));
+  let lockingTexas = false;
+  function lockTexasBounds(map) {
+    if (!map || lockingTexas) return;
+    lockingTexas = true;
+    map.setMaxBounds(TEXAS_BOUNDS);
+    map.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
+    map.setMinZoom(texasMinZoom(map));
+    map.setMaxBounds(TEXAS_BOUNDS);
+    lockingTexas = false;
   }
   function ensureMiniMap() {
     if (mini.map || !window.maplibregl) return mini.map;
@@ -2461,7 +2445,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
       center: [-97.7431, 30.2672],
       zoom: 15,
-      minZoom: 3,
+      minZoom: 4,
       maxBounds: TEXAS_BOUNDS,
       pitch: 0,
       renderWorldCopies: false,
@@ -2469,8 +2453,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     mini.map.on('load', () => {
       mini.map.resize();
-      applyTexasMinZoom(mini.map, { top: 8, bottom: 8, left: 8, right: 8 });
+      lockTexasBounds(mini.map);
     });
+    mini.map.on('moveend', () => lockTexasBounds(mini.map));
     mini.map.addControl(new maplibregl.NavigationControl({ showCompass: false, visualizePitch: false }), 'bottom-right');
     const wrap = document.getElementById('miniMapWrap');
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(type => {
@@ -2519,8 +2504,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (!map) return;
     const apply = () => {
       map.jumpTo({ center: [Math.min(TEXAS_BOUNDS[1][0], Math.max(TEXAS_BOUNDS[0][0], spec.lng)), Math.min(TEXAS_BOUNDS[1][1], Math.max(TEXAS_BOUNDS[0][1], spec.lat))], zoom: 15, pitch: 0, bearing: 0 });
+      lockTexasBounds(map);
       placeMiniMarker(spec);
       map.resize();
+      lockTexasBounds(map);
     };
     if (map.isStyleLoaded()) apply();
     else map.once('load', apply);
@@ -2533,8 +2520,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     setTimeout(() => {
       if (!mini.map || !mini.spec || mini.spec.missing) return;
       mini.map.resize();
-      applyTexasMinZoom(mini.map, { top: 8, bottom: 8, left: 8, right: 8 });
+      lockTexasBounds(mini.map);
       mini.map.jumpTo({ center: [Math.min(TEXAS_BOUNDS[1][0], Math.max(TEXAS_BOUNDS[0][0], mini.spec.lng)), Math.min(TEXAS_BOUNDS[1][1], Math.max(TEXAS_BOUNDS[0][1], mini.spec.lat))], zoom: 15 });
+      lockTexasBounds(mini.map);
     }, 40);
   });
   document.getElementById('btnCloseMini').addEventListener('click', collapseMiniMap);
@@ -2699,12 +2687,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
         center: [-98.5, 31.0],
         zoom: 5.8,
-        minZoom: 3,
+        minZoom: 4,
         maxBounds: TEXAS_BOUNDS,
         renderWorldCopies: false,
-        pitch: 45,
-        bearing: -18,
-        maxPitch: 60,
+        pitch: 0,
+        bearing: 0,
+        maxPitch: 0,
         attributionControl: true
       });
     } catch (e) {
@@ -3195,7 +3183,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const maxBottom = Math.max(pad.bottom, container.clientHeight - pad.top - 28);
       const limit = visibleMapBottom() - 16;
       map.setPadding(pad);
-      map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 45, bearing: -18, padding: pad });
+      map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 0, bearing: 0, padding: pad });
+      lockTexasBounds(map);
       for (let i = 0; i < 8; i++) {
         const south = Math.max(map.project([-97.3964, 27.8006]).y, map.project([-97.4975, 25.9017]).y);
         if (south <= limit) break;
@@ -3203,7 +3192,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         if (next <= pad.bottom + 1) break;
         pad.bottom = next;
         map.setPadding(pad);
-        map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 45, bearing: -18, padding: pad });
+        map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 0, bearing: 0, padding: pad });
+        lockTexasBounds(map);
       }
       return pad;
     }
@@ -3214,8 +3204,15 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       return pad;
     }
     function resetView() {
-      const pad = applyMapPadding();
-      map.easeTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 45, bearing: -18, duration: 700, padding: pad });
+      let pad = applyMapPadding();
+      map.easeTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 0, bearing: 0, duration: 700, padding: pad });
+      lockTexasBounds(map);
+      if (map.getZoom() <= map.getMinZoom() + 0.02) {
+        pad = overlayPadding();
+        map.setPadding(pad);
+        map.jumpTo({ center: [-98.5, 31.0], zoom: Math.max(5.8, map.getMinZoom()), pitch: 0, bearing: 0, padding: pad });
+        lockTexasBounds(map);
+      }
     }
 
     mapView.sync = function () {
@@ -3235,16 +3232,17 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const overview = Math.abs(map.getZoom() - 5.8) < 0.08 && Math.abs(c.lat - 31) < 0.25;
       if (overview) {
         const pad = applyMapPadding();
-        applyTexasMinZoom(map, overlayPadding());
-        map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 45, bearing: -18, padding: pad });
+        lockTexasBounds(map);
+        map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 0, bearing: 0, padding: pad });
+        lockTexasBounds(map);
       } else {
         const pad = overlayPadding();
         map.setPadding(pad);
-        applyTexasMinZoom(map, pad);
+        lockTexasBounds(map);
       }
       if (mini.map) {
         mini.map.resize();
-        applyTexasMinZoom(mini.map, { top: 8, bottom: 8, left: 8, right: 8 });
+        lockTexasBounds(mini.map);
       }
     };
     mapView.focusFailure = function (id) {
@@ -3284,9 +3282,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     };
 
     map.on('error', () => {});
+    map.on('moveend', () => lockTexasBounds(map));
     map.on('zoom', () => {
-      if (!mapView.ready || fittingTexasZoom) return;
-      if (map.getZoom() < 5.7) map.setPadding(overlayPadding());
+      if (!mapView.ready) return;
+      lockTexasBounds(map);
     });
     map.on('load', () => {
       ensureFailureLayers();
@@ -3294,8 +3293,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       mapView.sync();
       mapView.ready = true;
       applyMapPadding();
-      applyTexasMinZoom(map, overlayPadding());
+      lockTexasBounds(map);
       resetView();
+      lockTexasBounds(map);
       window.__detourMap = {
         kind: 'maplibre',
         pitch: () => map.getPitch(),
@@ -3303,7 +3303,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         camera: () => ({ pitch: map.getPitch(), zoom: map.getZoom(), center: map.getCenter() }),
         resetView: resetView,
         setZoom: (z) => { map.easeTo({ zoom: z, duration: 0 }); },
-        bounds: () => ({ minZoom: map.getMinZoom(), maxBounds: map.getMaxBounds(), padding: map.getPadding() }),
+        bounds: () => ({ minZoom: map.getMinZoom(), maxBounds: map.getMaxBounds(), padding: map.getPadding(), view: map.getBounds() }),
         project: (lngLat) => map.project(lngLat),
         mini: () => mini.map ? { zoom: mini.map.getZoom(), minZoom: mini.map.getMinZoom(), maxBounds: mini.map.getMaxBounds(), center: mini.map.getCenter() } : null,
         focusFailure: (id) => {

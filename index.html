@@ -246,6 +246,7 @@
   .snapshotbar[hidden] { display: none; }
   .mapmarker.route span { background: #14b8a6; color: #04201c; }
   .mapmarker.route.done span { background: #22c55e; color: #05200e; }
+  .maplibregl-ctrl-group button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   .mapwrap .maplibregl-ctrl-bottom-right { bottom: 196px; z-index: 5; }
   .mapwrap .maplibregl-ctrl-group button { width: 44px; height: 44px; }
   @media (max-width: 520px) {
@@ -2612,6 +2613,102 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     map.touchZoomRotate.enable();
     map.setMaxZoom(MAP_MAX_ZOOM);
   }
+  function attachHoldZoom(map) {
+    const container = map.getContainer();
+    const HOLD_MS = 280;
+    const ZOOM_PER_SEC = 1.75;
+    let hold = null;
+
+    function stopHold() {
+      if (!hold) return;
+      const current = hold;
+      hold = null;
+      clearTimeout(current.timer);
+      if (current.raf) cancelAnimationFrame(current.raf);
+      if (current.active && current.btn) {
+        current.btn._detourSuppressClick = true;
+        setTimeout(() => { if (current.btn) current.btn._detourSuppressClick = false; }, 450);
+      }
+      try {
+        if (current.btn && current.pointerId != null && current.btn.hasPointerCapture && current.btn.hasPointerCapture(current.pointerId)) {
+          current.btn.releasePointerCapture(current.pointerId);
+        }
+      } catch (e) {}
+    }
+
+    function tick(now) {
+      if (!hold || !hold.active || map._detourDead) return;
+      const dt = Math.min(0.2, Math.max(0, (now - hold.last) / 1000));
+      hold.last = now;
+      const minZ = map.getMinZoom();
+      const maxZ = map.getMaxZoom();
+      const next = Math.max(minZ, Math.min(maxZ, map.getZoom() + hold.dir * ZOOM_PER_SEC * dt));
+      if (Math.abs(next - map.getZoom()) > 0.0001) map.setZoom(next);
+      hold.raf = requestAnimationFrame(tick);
+    }
+
+    function startContinuous() {
+      if (!hold || hold.active) return;
+      hold.active = true;
+      hold.last = performance.now();
+      hold.raf = requestAnimationFrame(tick);
+    }
+
+    function onPointerDown(ev) {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      const btn = ev.currentTarget;
+      stopHold();
+      try { btn.setPointerCapture(ev.pointerId); } catch (e) {}
+      hold = {
+        btn: btn,
+        pointerId: ev.pointerId,
+        dir: btn.classList.contains('maplibregl-ctrl-zoom-in') ? 1 : -1,
+        active: false,
+        timer: 0,
+        raf: 0,
+        last: 0
+      };
+      hold.timer = setTimeout(startContinuous, HOLD_MS);
+    }
+
+    function onPointerLeave(ev) {
+      if (!hold || hold.btn !== ev.currentTarget) return;
+      if (hold.btn.hasPointerCapture && hold.btn.hasPointerCapture(hold.pointerId)) return;
+      stopHold();
+    }
+
+    function onClick(ev) {
+      if (!ev.currentTarget._detourSuppressClick) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      ev.stopImmediatePropagation();
+      ev.currentTarget._detourSuppressClick = false;
+    }
+
+    function bindButton(btn) {
+      if (!btn || btn._detourHoldBound) return;
+      btn._detourHoldBound = true;
+      btn.addEventListener('pointerdown', onPointerDown);
+      btn.addEventListener('pointerup', stopHold);
+      btn.addEventListener('pointercancel', stopHold);
+      btn.addEventListener('pointerleave', onPointerLeave);
+      btn.addEventListener('lostpointercapture', stopHold);
+      btn.addEventListener('touchend', stopHold);
+      btn.addEventListener('mouseup', stopHold);
+      btn.addEventListener('click', onClick, true);
+      btn.addEventListener('contextmenu', ev => ev.preventDefault());
+    }
+
+    function bindButtons() {
+      container.querySelectorAll('.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out').forEach(bindButton);
+    }
+
+    bindButtons();
+    map.on('load', bindButtons);
+    window.addEventListener('blur', stopHold);
+    document.addEventListener('visibilitychange', stopHold);
+    map._detourStopHold = stopHold;
+  }
   function createDetourMap(container, opts) {
     opts = opts || {};
     const el = typeof container === 'string' ? document.getElementById(container) : container;
@@ -2636,6 +2733,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     enableDetourGestures(map);
     map.addControl(new maplibregl.NavigationControl({ showCompass: false, visualizePitch: false }), 'bottom-right');
+    attachHoldZoom(map);
     const onStyle = () => ensureTexasLayers(map);
     map.on('style.load', onStyle);
     map.on('styledata', onStyle);
@@ -2654,6 +2752,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     map.remove = function () {
       map._detourDead = true;
       clearTimeout(map._detourLimitTimer);
+      if (map._detourStopHold) map._detourStopHold();
       if (map._detourObserver) map._detourObserver.disconnect();
       origRemove();
     };

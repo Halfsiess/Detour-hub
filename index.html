@@ -2387,18 +2387,24 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }, 40);
   }
   const TEXAS_BOUNDS = [[-106.65, 25.84], [-93.51, 36.50]];
-  function mercatorY(lat) {
-    const s = Math.sin(lat * Math.PI / 180);
-    return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
-  }
-  function texasMinZoom(map) {
-    const canvas = map.getCanvas();
-    const width = canvas.clientWidth || canvas.width;
-    const height = canvas.clientHeight || canvas.height;
-    if (width < 40 || height < 40) return 4;
-    const dx = (TEXAS_BOUNDS[1][0] - TEXAS_BOUNDS[0][0]) / 360;
-    const dy = mercatorY(TEXAS_BOUNDS[0][1]) - mercatorY(TEXAS_BOUNDS[1][1]);
-    return Math.ceil(Math.max(Math.log2(width / (512 * dx)), Math.log2(height / (512 * dy))) * 100) / 100;
+  const MAP_SETUP = {
+    minZoom: 5.49,
+    maxZoom: 18,
+    maxBounds: TEXAS_BOUNDS,
+    renderWorldCopies: false,
+    pitch: 0,
+    bearing: 0,
+    scrollZoom: true,
+    boxZoom: true,
+    dragRotate: true,
+    doubleClickZoom: true,
+    touchZoomRotate: true
+  };
+  function applySharedMapSetup(map) {
+    if (!map) return;
+    map.setMinZoom(MAP_SETUP.minZoom);
+    map.setMaxZoom(MAP_SETUP.maxZoom);
+    map.setMaxBounds(MAP_SETUP.maxBounds);
   }
   function enableMapGestures(map) {
     map.scrollZoom.enable();
@@ -2406,7 +2412,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     map.dragRotate.enable();
     map.doubleClickZoom.enable();
     map.touchZoomRotate.enable();
-    map.setMaxZoom(18);
+    map.setMinZoom(MAP_SETUP.minZoom);
+    map.setMaxZoom(MAP_SETUP.maxZoom);
   }
   const TEXAS_OUTLINE = {
     type: 'Feature',
@@ -2431,24 +2438,27 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }
   };
   function ensureTexasOutline(map) {
-    if (!map || !map.isStyleLoaded()) return;
+    if (!map) return;
+    if (!map.isStyleLoaded()) {
+      map.once('idle', () => ensureTexasOutline(map));
+      return;
+    }
     if (!map.getSource('texas-outline')) {
       map.addSource('texas-outline', { type: 'geojson', data: TEXAS_OUTLINE });
     }
-    if (!map.getLayer('texas-outline')) {
-      const before = map.getLayer('route-legs-todo') ? 'route-legs-todo' : (map.getLayer('failure-clusters') ? 'failure-clusters' : undefined);
-      map.addLayer({
-        id: 'texas-outline',
-        type: 'line',
-        source: 'texas-outline',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: {
-          'line-color': '#38bdf8',
-          'line-width': 2,
-          'line-opacity': ['interpolate', ['linear'], ['zoom'], 8, 1, 10, 0]
-        }
-      }, before);
-    }
+    if (map.getLayer('texas-outline')) map.removeLayer('texas-outline');
+    const before = map.getLayer('route-legs-todo') ? 'route-legs-todo' : (map.getLayer('failure-clusters') ? 'failure-clusters' : undefined);
+    map.addLayer({
+      id: 'texas-outline',
+      type: 'line',
+      source: 'texas-outline',
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': '#38bdf8',
+        'line-width': 2,
+        'line-opacity': ['interpolate', ['linear'], ['zoom'], 8, 1, 10, 0]
+      }
+    }, before);
   }
   let mainMapRef = null;
   let boundsTimer = 0;
@@ -2457,15 +2467,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     boundsTimer = setTimeout(() => {
       if (mainMapRef) {
         mainMapRef.resize();
-        mainMapRef.setMaxBounds(TEXAS_BOUNDS);
-        mainMapRef.setMinZoom(texasMinZoom(mainMapRef));
-        mainMapRef.setMaxZoom(18);
+        applySharedMapSetup(mainMapRef);
+        ensureTexasOutline(mainMapRef);
       }
       if (mini.map) {
         mini.map.resize();
-        mini.map.setMaxBounds(TEXAS_BOUNDS);
-        mini.map.setMinZoom(texasMinZoom(mini.map));
-        mini.map.setMaxZoom(18);
+        applySharedMapSetup(mini.map);
+        ensureTexasOutline(mini.map);
       }
     }, 150);
   }
@@ -2478,17 +2486,18 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
       center: [-97.7431, 30.2672],
       zoom: 15,
-      minZoom: 4,
-      maxZoom: 18,
-      maxBounds: TEXAS_BOUNDS,
-      pitch: 0,
-      renderWorldCopies: false,
+      minZoom: MAP_SETUP.minZoom,
+      maxZoom: MAP_SETUP.maxZoom,
+      maxBounds: MAP_SETUP.maxBounds,
+      pitch: MAP_SETUP.pitch,
+      bearing: MAP_SETUP.bearing,
+      renderWorldCopies: MAP_SETUP.renderWorldCopies,
       attributionControl: false,
-      scrollZoom: true,
-      boxZoom: true,
-      dragRotate: true,
-      doubleClickZoom: true,
-      touchZoomRotate: true
+      scrollZoom: MAP_SETUP.scrollZoom,
+      boxZoom: MAP_SETUP.boxZoom,
+      dragRotate: MAP_SETUP.dragRotate,
+      doubleClickZoom: MAP_SETUP.doubleClickZoom,
+      touchZoomRotate: MAP_SETUP.touchZoomRotate
     });
     enableMapGestures(mini.map);
     mini.map.on('load', () => {
@@ -2725,19 +2734,19 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
         center: [-98.5, 31.0],
         zoom: 5.8,
-        minZoom: 4,
-        maxZoom: 18,
-        maxBounds: TEXAS_BOUNDS,
-        renderWorldCopies: false,
-        pitch: 0,
-        bearing: 0,
+        minZoom: MAP_SETUP.minZoom,
+        maxZoom: MAP_SETUP.maxZoom,
+        maxBounds: MAP_SETUP.maxBounds,
+        renderWorldCopies: MAP_SETUP.renderWorldCopies,
+        pitch: MAP_SETUP.pitch,
+        bearing: MAP_SETUP.bearing,
         maxPitch: 0,
         attributionControl: true,
-        scrollZoom: true,
-        boxZoom: true,
-        dragRotate: true,
-        doubleClickZoom: true,
-        touchZoomRotate: true
+        scrollZoom: MAP_SETUP.scrollZoom,
+        boxZoom: MAP_SETUP.boxZoom,
+        dragRotate: MAP_SETUP.dragRotate,
+        doubleClickZoom: MAP_SETUP.doubleClickZoom,
+        touchZoomRotate: MAP_SETUP.touchZoomRotate
       });
     } catch (e) {
       fallback.hidden = false;
@@ -3248,8 +3257,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       return pad;
     }
     function resetView() {
+      applySharedMapSetup(map);
       const pad = applyMapPadding();
-      map.easeTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 0, bearing: 0, duration: 700, padding: pad });
+      map.easeTo({ center: [-98.5, 31.0], zoom: Math.max(5.8, MAP_SETUP.minZoom), pitch: MAP_SETUP.pitch, bearing: MAP_SETUP.bearing, duration: 700, padding: pad });
     }
 
     mapView.sync = function () {
@@ -3306,9 +3316,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
     map.on('error', () => {});
     map.on('load', () => {
-      ensureTexasOutline(map);
       ensureFailureLayers();
       ensureRouteLayers();
+      ensureTexasOutline(map);
       mapView.sync();
       mapView.ready = true;
       applyMapPadding();
@@ -3323,7 +3333,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         setZoom: (z) => { map.easeTo({ zoom: z, duration: 0 }); },
         bounds: () => ({ minZoom: map.getMinZoom(), maxZoom: map.getMaxZoom(), maxBounds: map.getMaxBounds(), padding: map.getPadding(), view: map.getBounds(), outline: !!map.getLayer('texas-outline'), handlers: { scrollZoom: map.scrollZoom.isEnabled(), boxZoom: map.boxZoom.isEnabled(), dragRotate: map.dragRotate.isEnabled(), doubleClickZoom: map.doubleClickZoom.isEnabled(), touchZoomRotate: map.touchZoomRotate.isEnabled() } }),
         project: (lngLat) => map.project(lngLat),
-        mini: () => mini.map ? { zoom: mini.map.getZoom(), minZoom: mini.map.getMinZoom(), maxBounds: mini.map.getMaxBounds(), center: mini.map.getCenter() } : null,
+        mini: () => mini.map ? { zoom: mini.map.getZoom(), minZoom: mini.map.getMinZoom(), maxZoom: mini.map.getMaxZoom(), maxBounds: mini.map.getMaxBounds(), center: mini.map.getCenter(), outline: !!mini.map.getLayer('texas-outline'), view: mini.map.getBounds() } : null,
         focusFailure: (id) => {
           const f = FAILURES_DATA.find(x => x.id === id);
           if (!f) return;

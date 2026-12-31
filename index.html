@@ -65,8 +65,11 @@
   .minimapempty[hidden] { display: none; }
   .minimapexpand { position: absolute; right: 8px; top: 8px; z-index: 2; border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 8px; min-height: 36px; padding: 6px 10px; cursor: pointer; }
   .minimapwrap.expanded { position: fixed; inset: 0; z-index: 90; width: 100%; height: 100%; border-radius: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-  .minimapclose { display: none; position: absolute; left: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 2; border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 8px; min-height: 36px; padding: 6px 10px; cursor: pointer; }
+  .minimapwrap.expanded .minimapexpand { display: none; }
+  .minimapclose { display: none; position: absolute; right: calc(8px + env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); z-index: 3; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--text); cursor: pointer; align-items: center; justify-content: center; }
+  .minimapclose span { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: rgba(18,24,33,.92); display: flex; align-items: center; justify-content: center; font-size: 22px; line-height: 1; }
   .minimapwrap.expanded .minimapclose { display: inline-flex; }
+  #miniMap .maplibregl-ctrl-bottom-right { right: calc(8px + env(safe-area-inset-right)); bottom: calc(28px + env(safe-area-inset-bottom)); }
   @media (min-width: 600px) {
     .sheet { max-width: min(960px, 100%); }
     .sheetgrid { display: grid; grid-template-columns: minmax(0, 32%) minmax(0, 1fr); align-items: start; }
@@ -385,7 +388,7 @@
       <div id="miniMap" role="application" aria-label="pin mini map"></div>
       <div class="minimapempty" id="miniMapEmpty" hidden>no location yet</div>
       <button class="minimapexpand" id="btnExpandMini" type="button">Expand</button>
-      <button class="minimapclose" id="btnCloseMini" type="button">Close</button>
+      <button class="minimapclose" id="btnCloseMini" type="button" aria-label="Close map"><span aria-hidden="true">×</span></button>
     </div>
     <div id="sheetBody"></div>
   </div>
@@ -2365,7 +2368,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   function collapseMiniMap() {
     const wrap = document.getElementById('miniMapWrap');
+    const grid = document.querySelector('.sheetgrid');
     if (wrap) wrap.classList.remove('expanded');
+    if (wrap && grid && wrap.parentNode !== grid) grid.insertBefore(wrap, document.getElementById('sheetBody'));
     if (mini.map) setTimeout(() => mini.map && mini.map.resize(), 40);
   }
   function ensureMiniMap() {
@@ -2376,13 +2381,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       container: el,
       style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
       center: [-97.7431, 30.2672],
-      zoom: 16,
+      zoom: 15,
       minZoom: 5,
       maxBounds: [[-107.0, 25.5], [-93.0, 36.8]],
       pitch: 0,
       attributionControl: false
     });
-    mini.map.addControl(new maplibregl.NavigationControl({ showCompass: false, visualizePitch: false }), 'top-left');
+    mini.map.addControl(new maplibregl.NavigationControl({ showCompass: false, visualizePitch: false }), 'bottom-right');
     const wrap = document.getElementById('miniMapWrap');
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(type => {
       wrap.addEventListener(type, ev => ev.stopPropagation());
@@ -2429,7 +2434,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const map = ensureMiniMap();
     if (!map) return;
     const apply = () => {
-      map.jumpTo({ center: [Math.min(-93, Math.max(-107, spec.lng)), Math.min(36.8, Math.max(25.5, spec.lat))], zoom: 16, pitch: 0, bearing: 0 });
+      map.jumpTo({ center: [Math.min(-93, Math.max(-107, spec.lng)), Math.min(36.8, Math.max(25.5, spec.lat))], zoom: 15, pitch: 0, bearing: 0 });
       placeMiniMarker(spec);
       map.resize();
     };
@@ -2439,11 +2444,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   document.getElementById('btnExpandMini').addEventListener('click', () => {
     const wrap = document.getElementById('miniMapWrap');
+    document.body.appendChild(wrap);
     wrap.classList.add('expanded');
     setTimeout(() => {
       if (!mini.map || !mini.spec || mini.spec.missing) return;
       mini.map.resize();
-      mini.map.jumpTo({ center: [mini.spec.lng, mini.spec.lat], zoom: 16 });
+      mini.map.jumpTo({ center: [Math.min(-93, Math.max(-107, mini.spec.lng)), Math.min(36.8, Math.max(25.5, mini.spec.lat))], zoom: 15 });
     }, 40);
   });
   document.getElementById('btnCloseMini').addEventListener('click', collapseMiniMap);
@@ -3147,6 +3153,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         camera: () => ({ pitch: map.getPitch(), zoom: map.getZoom(), center: map.getCenter() }),
         resetView: resetView,
         setZoom: (z) => { map.easeTo({ zoom: z, duration: 0 }); },
+        bounds: () => ({ minZoom: map.getMinZoom(), maxBounds: map.getMaxBounds() }),
+        mini: () => mini.map ? { zoom: mini.map.getZoom(), minZoom: mini.map.getMinZoom(), maxBounds: mini.map.getMaxBounds(), center: mini.map.getCenter() } : null,
         focusFailure: (id) => {
           const f = FAILURES_DATA.find(x => x.id === id);
           if (!f) return;

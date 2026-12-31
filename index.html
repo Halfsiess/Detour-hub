@@ -134,9 +134,17 @@
   .foot { color: var(--muted); font-size: 12px; margin-top: 14px; text-align: center; }
   @media (min-width: 700px) {
     body { font-size: 16px; }
-    .mapwrap { height: min(70vh, 720px); }
+    .mapwrap { height: min(78vh, 860px); }
     .legs { grid-template-columns: 1fr 1fr; align-items: start; }
     .sheet { border-radius: 18px 18px 0 0; }
+  }
+  @media (max-height: 500px) {
+    header { padding: 6px 10px 4px; }
+    .appsub, .shareNote { display: none; }
+    .mapwrap { height: 820px; min-height: 820px; }
+    .timeline { padding: 6px 8px 7px; }
+    .timeline .notch { min-height: 36px; }
+    .mapwrap .maplibregl-ctrl-bottom-right { bottom: 132px; }
   }
   @media (max-width: 699px) {
     .mapwrap { height: min(92vh, 760px); min-height: 520px; }
@@ -2383,129 +2391,283 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (mini.map) setTimeout(() => {
       if (!mini.map) return;
       mini.map.resize();
-      scheduleBoundsRefresh();
     }, 40);
   }
   const TEXAS_BOUNDS = [[-106.65, 25.84], [-93.51, 36.50]];
-  const MAP_SETUP = {
-    minZoom: 5.49,
-    maxZoom: 18,
-    maxBounds: TEXAS_BOUNDS,
-    renderWorldCopies: false,
-    pitch: 0,
-    bearing: 0,
-    scrollZoom: true,
-    boxZoom: true,
-    dragRotate: true,
-    doubleClickZoom: true,
-    touchZoomRotate: true
+  const TEXAS_CENTER = [-98.5, 31.0];
+  const MAP_MAX_ZOOM = 18;
+  const DETOUR_STYLE = 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json';
+  const TEXAS_RING = [
+    [-103.04, 36.50], [-100.00, 36.50], [-100.00, 34.56], [-99.91, 34.38],
+    [-99.46, 34.21], [-98.49, 34.12], [-97.23, 33.96], [-96.55, 33.77],
+    [-95.84, 33.89], [-95.23, 33.96], [-94.48, 33.64], [-94.04, 33.55],
+    [-94.04, 33.02], [-94.04, 31.99], [-93.84, 31.56], [-93.70, 31.18],
+    [-93.53, 30.67], [-93.51, 29.78], [-93.76, 29.68], [-94.69, 29.48],
+    [-94.74, 29.33], [-95.02, 29.18], [-95.98, 28.60], [-96.59, 28.36],
+    [-97.14, 27.83], [-97.38, 27.38], [-97.40, 26.56], [-97.22, 25.96],
+    [-97.53, 25.84], [-98.20, 26.06], [-99.09, 26.37], [-99.52, 27.02],
+    [-100.08, 27.73], [-100.52, 28.28], [-101.06, 29.10], [-101.41, 29.77],
+    [-102.32, 29.88], [-102.88, 29.76], [-103.28, 28.98], [-104.02, 29.32],
+    [-104.46, 29.57], [-104.69, 30.12], [-104.86, 30.57], [-105.39, 30.86],
+    [-105.60, 31.08], [-106.14, 31.40], [-106.53, 31.78], [-106.65, 31.90],
+    [-106.62, 31.98], [-103.06, 32.00], [-103.04, 36.50]
+  ];
+  const TEXAS_OUTLINE = {
+    type: 'Feature',
+    properties: { name: 'Texas' },
+    geometry: { type: 'Polygon', coordinates: [TEXAS_RING] }
   };
-  function applySharedMapSetup(map) {
-    if (!map) return;
-    map.setMinZoom(MAP_SETUP.minZoom);
-    map.setMaxZoom(MAP_SETUP.maxZoom);
-    map.setMaxBounds(MAP_SETUP.maxBounds);
+  const TEXAS_MASK = {
+    type: 'Feature',
+    properties: { name: 'outside-texas' },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [[-180, -85.051129], [180, -85.051129], [180, 85.051129], [-180, 85.051129], [-180, -85.051129]],
+        TEXAS_RING.slice().reverse()
+      ]
+    }
+  };
+  function overlayPadFor(container) {
+    const pad = { top: 16, bottom: 16, left: 16, right: 16 };
+    if (!container || container.id !== 'map') return pad;
+    const mapBox = container.getBoundingClientRect();
+    function overlapBottom(el) {
+      if (!el || el.hidden) return 0;
+      const r = el.getBoundingClientRect();
+      if (r.bottom < mapBox.top || r.top > mapBox.bottom) return 0;
+      return Math.max(0, mapBox.bottom - Math.max(r.top, mapBox.top));
+    }
+    function overlapTop(el) {
+      if (!el || el.hidden) return 0;
+      const r = el.getBoundingClientRect();
+      if (r.bottom < mapBox.top || r.top > mapBox.bottom) return 0;
+      if (r.top - mapBox.top > mapBox.height * 0.35) return 0;
+      return Math.max(0, Math.min(r.bottom, mapBox.bottom) - mapBox.top);
+    }
+    pad.top = Math.ceil(Math.max(overlapTop(document.getElementById('btnResetView')), 12) + 10);
+    pad.bottom = Math.ceil(Math.max(overlapBottom(document.getElementById('timeline')), overlapBottom(document.getElementById('releaseCard')), 12) + 10);
+    pad.left = 18;
+    pad.right = 18;
+    const maxPad = Math.max(24, container.clientHeight - 48);
+    if (pad.top + pad.bottom > maxPad) {
+      const scale = maxPad / (pad.top + pad.bottom);
+      pad.top = Math.max(8, Math.floor(pad.top * scale));
+      pad.bottom = Math.max(8, Math.floor(pad.bottom * scale));
+    }
+    return pad;
   }
-  function enableMapGestures(map) {
+  const TEXAS_EDGE_POINTS = [
+    [-106.49, 31.76], [-100.0, 36.50], [-97.50, 25.90], [-93.73, 30.09],
+    [-106.65, 31.90], [-93.51, 29.78], [-106.65, 25.84], [-93.51, 36.50]
+  ];
+  function texasFitsNow(map, pad) {
+    const el = map.getContainer();
+    const canvas = el.getBoundingClientRect();
+    let floor = el.clientHeight - 4;
+    if (el.id === 'map') {
+      const timeline = document.getElementById('timeline');
+      if (timeline && !timeline.hidden) {
+        const top = timeline.getBoundingClientRect().top - canvas.top;
+        if (top > 40 && top < floor) floor = top - 4;
+      }
+    }
+    return TEXAS_EDGE_POINTS.every(ll => {
+      const p = map.project(ll);
+      return p.x >= 10 && p.x <= el.clientWidth - 10 && p.y >= 10 && p.y <= floor;
+    });
+  }
+  function boundsFromView(view) {
+    const sw = view.getSouthWest ? view.getSouthWest() : view._sw;
+    const ne = view.getNorthEast ? view.getNorthEast() : view._ne;
+    const west = Math.min(TEXAS_BOUNDS[0][0], sw.lng);
+    const south = Math.min(TEXAS_BOUNDS[0][1], sw.lat);
+    const east = Math.max(TEXAS_BOUNDS[1][0], ne.lng);
+    const north = Math.max(TEXAS_BOUNDS[1][1], ne.lat);
+    return [[west - 0.008, south - 0.008], [east + 0.008, north + 0.008]];
+  }
+  function texasLayerBefore(map, maskFirst) {
+    if (maskFirst && map.getLayer('texas-outline')) return 'texas-outline';
+    const ids = ['route-legs-todo', 'route-legs-done', 'failure-heatmap', 'failure-clusters', 'failure-points', 'tomtom-flow', 'spider-legs'];
+    for (let i = 0; i < ids.length; i++) if (map.getLayer(ids[i])) return ids[i];
+    const layers = (map.getStyle() && map.getStyle().layers) || [];
+    const overlay = layers.find(l => l.id === 'texas-outline' || l.id === 'route-legs-todo' || l.id === 'failure-heatmap' || l.id === 'failure-clusters');
+    if (overlay) return overlay.id;
+    const symbol = layers.find(l => l.type === 'symbol');
+    return symbol ? symbol.id : undefined;
+  }
+  function ensureTexasLayers(map) {
+    if (!map || map._detourDead) return;
+    if (!map.isStyleLoaded()) {
+      if (!map._texasWait) {
+        map._texasWait = true;
+        const resume = () => {
+          map._texasWait = false;
+          ensureTexasLayers(map);
+        };
+        map.once('idle', resume);
+        map.once('styledata', resume);
+      }
+      return;
+    }
+    if (!map.getSource('texas-mask')) map.addSource('texas-mask', { type: 'geojson', data: TEXAS_MASK });
+    if (!map.getSource('texas-outline')) map.addSource('texas-outline', { type: 'geojson', data: TEXAS_OUTLINE });
+    if (!map.getLayer('texas-mask')) {
+      map.addLayer({
+        id: 'texas-mask',
+        type: 'fill',
+        source: 'texas-mask',
+        paint: {
+          'fill-color': '#05080c',
+          'fill-opacity': ['interpolate', ['linear'], ['zoom'], 9, 0.6, 13, 0.28, 15, 0]
+        }
+      }, texasLayerBefore(map, true));
+    }
+    if (!map.getLayer('texas-outline')) {
+      map.addLayer({
+        id: 'texas-outline',
+        type: 'line',
+        source: 'texas-outline',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': '#38bdf8',
+          'line-width': 2,
+          'line-opacity': ['interpolate', ['linear'], ['zoom'], 8, 1, 10, 0]
+        }
+      }, texasLayerBefore(map, false));
+    }
+  }
+  function applyDetourLimits(map) {
+    if (!map || map._detourDead) return;
+    const container = map.getContainer();
+    if (!container || container.clientWidth < 2 || container.clientHeight < 2) return;
+    const pad = overlayPadFor(container);
+    const saved = {
+      center: map.getCenter(),
+      zoom: map.getZoom(),
+      bearing: map.getBearing(),
+      pitch: map.getPitch()
+    };
+    const atMin = saved.zoom <= map.getMinZoom() + 0.05;
+    map.setMaxBounds(null);
+    map.setMinZoom(0);
+    map.setMaxZoom(MAP_MAX_ZOOM);
+    map.setPadding(pad);
+    let cam = null;
+    try { cam = map.cameraForBounds(TEXAS_BOUNDS, { padding: pad, maxZoom: MAP_MAX_ZOOM }); } catch (e) { cam = null; }
+    let minZoom = cam && typeof cam.zoom === 'number' ? cam.zoom : 4;
+    const fitCenter = cam && cam.center ? [cam.center.lng, cam.center.lat] : TEXAS_CENTER;
+    map.jumpTo({ center: fitCenter, zoom: minZoom, pitch: 0, bearing: 0, padding: pad });
+    function fitsAt(center, zoom) {
+      map.jumpTo({ center: center, zoom: zoom, pitch: 0, bearing: 0, padding: pad });
+      return texasFitsNow(map, pad);
+    }
+    for (let i = 0; i < 24 && !fitsAt(fitCenter, minZoom); i++) {
+      minZoom = Math.max(0, minZoom - 0.05);
+    }
+    for (let i = 0; i < 24; i++) {
+      const next = Math.min(MAP_MAX_ZOOM, minZoom + 0.03);
+      if (fitsAt(fitCenter, next)) minZoom = next;
+      else break;
+    }
+    map.jumpTo({ center: fitCenter, zoom: minZoom, pitch: 0, bearing: 0, padding: pad });
+    minZoom = Math.max(0, minZoom - 0.08);
+    map.jumpTo({ center: fitCenter, zoom: minZoom, pitch: 0, bearing: 0, padding: pad });
+    let maxBounds = boundsFromView(map.getBounds());
+    map.setMaxZoom(MAP_MAX_ZOOM);
+    map.setMinZoom(minZoom);
+    map.setMaxBounds(maxBounds);
+    for (let i = 0; i < 8; i++) {
+      map.jumpTo({ center: fitCenter, zoom: minZoom, pitch: 0, bearing: 0, padding: pad });
+      if (texasFitsNow(map, pad)) break;
+      map.setMaxBounds(null);
+      minZoom = Math.max(0, minZoom - 0.05);
+      map.jumpTo({ center: fitCenter, zoom: minZoom, pitch: 0, bearing: 0, padding: pad });
+      maxBounds = boundsFromView(map.getBounds());
+      map.setMinZoom(minZoom);
+      map.setMaxBounds(maxBounds);
+    }
+    map._detourFit = { minZoom: minZoom, padding: pad, maxBounds: maxBounds };
+    if (atMin) {
+      map.jumpTo({ center: fitCenter, zoom: minZoom, pitch: 0, bearing: 0, padding: pad });
+    } else {
+      map.jumpTo({ center: saved.center, zoom: Math.max(minZoom, Math.min(MAP_MAX_ZOOM, saved.zoom)), pitch: saved.pitch, bearing: saved.bearing, padding: pad });
+    }
+    ensureTexasLayers(map);
+  }
+  function scheduleDetourLimits(map) {
+    if (!map || map._detourDead) return;
+    clearTimeout(map._detourLimitTimer);
+    map._detourLimitTimer = setTimeout(() => {
+      if (!map || map._detourDead) return;
+      map.resize();
+      applyDetourLimits(map);
+    }, 150);
+  }
+  function enableDetourGestures(map) {
     map.scrollZoom.enable();
     map.boxZoom.enable();
     map.dragRotate.enable();
     map.doubleClickZoom.enable();
     map.touchZoomRotate.enable();
-    map.setMinZoom(MAP_SETUP.minZoom);
-    map.setMaxZoom(MAP_SETUP.maxZoom);
+    map.setMaxZoom(MAP_MAX_ZOOM);
   }
-  const TEXAS_OUTLINE = {
-    type: 'Feature',
-    properties: { name: 'Texas' },
-    geometry: {
-      type: 'Polygon',
-      coordinates: [[
-        [-103.04, 36.50], [-100.00, 36.50], [-100.00, 34.56], [-99.91, 34.38],
-        [-99.46, 34.21], [-98.49, 34.12], [-97.23, 33.96], [-96.55, 33.77],
-        [-95.84, 33.89], [-95.23, 33.96], [-94.48, 33.64], [-94.04, 33.55],
-        [-94.04, 33.02], [-94.04, 31.99], [-93.84, 31.56], [-93.70, 31.18],
-        [-93.53, 30.67], [-93.51, 29.78], [-93.76, 29.68], [-94.69, 29.48],
-        [-94.74, 29.33], [-95.02, 29.18], [-95.98, 28.60], [-96.59, 28.36],
-        [-97.14, 27.83], [-97.38, 27.38], [-97.40, 26.56], [-97.22, 25.96],
-        [-97.53, 25.84], [-98.20, 26.06], [-99.09, 26.37], [-99.52, 27.02],
-        [-100.08, 27.73], [-100.52, 28.28], [-101.06, 29.10], [-101.41, 29.77],
-        [-102.32, 29.88], [-102.88, 29.76], [-103.28, 28.98], [-104.02, 29.32],
-        [-104.46, 29.57], [-104.69, 30.12], [-104.86, 30.57], [-105.39, 30.86],
-        [-105.60, 31.08], [-106.14, 31.40], [-106.53, 31.78], [-106.65, 31.90],
-        [-106.62, 31.98], [-103.06, 32.00], [-103.04, 36.50]
-      ]]
+  function createDetourMap(container, opts) {
+    opts = opts || {};
+    const el = typeof container === 'string' ? document.getElementById(container) : container;
+    if (!el || !window.maplibregl) return null;
+    const map = new maplibregl.Map({
+      container: el,
+      style: DETOUR_STYLE,
+      center: opts.center || TEXAS_CENTER,
+      zoom: opts.zoom != null ? opts.zoom : 5.8,
+      minZoom: 0,
+      maxZoom: MAP_MAX_ZOOM,
+      renderWorldCopies: false,
+      pitch: opts.pitch != null ? opts.pitch : 0,
+      bearing: opts.bearing != null ? opts.bearing : 0,
+      maxPitch: 0,
+      attributionControl: opts.attributionControl !== false,
+      scrollZoom: true,
+      boxZoom: true,
+      dragRotate: true,
+      doubleClickZoom: true,
+      touchZoomRotate: true
+    });
+    enableDetourGestures(map);
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false, visualizePitch: false }), 'bottom-right');
+    const onStyle = () => ensureTexasLayers(map);
+    map.on('style.load', onStyle);
+    map.on('styledata', onStyle);
+    map.on('load', () => {
+      map.resize();
+      applyDetourLimits(map);
+      ensureTexasLayers(map);
+    });
+    applyDetourLimits(map);
+    if (window.ResizeObserver) {
+      map._detourObserver = new ResizeObserver(() => scheduleDetourLimits(map));
+      map._detourObserver.observe(el);
     }
-  };
-  function ensureTexasOutline(map) {
-    if (!map) return;
-    if (!map.isStyleLoaded()) {
-      map.once('idle', () => ensureTexasOutline(map));
-      return;
-    }
-    if (!map.getSource('texas-outline')) {
-      map.addSource('texas-outline', { type: 'geojson', data: TEXAS_OUTLINE });
-    }
-    if (map.getLayer('texas-outline')) map.removeLayer('texas-outline');
-    const before = map.getLayer('route-legs-todo') ? 'route-legs-todo' : (map.getLayer('failure-clusters') ? 'failure-clusters' : undefined);
-    map.addLayer({
-      id: 'texas-outline',
-      type: 'line',
-      source: 'texas-outline',
-      layout: { 'line-join': 'round', 'line-cap': 'round' },
-      paint: {
-        'line-color': '#38bdf8',
-        'line-width': 2,
-        'line-opacity': ['interpolate', ['linear'], ['zoom'], 8, 1, 10, 0]
-      }
-    }, before);
-  }
-  let mainMapRef = null;
-  let boundsTimer = 0;
-  function scheduleBoundsRefresh() {
-    clearTimeout(boundsTimer);
-    boundsTimer = setTimeout(() => {
-      if (mainMapRef) {
-        mainMapRef.resize();
-        applySharedMapSetup(mainMapRef);
-        ensureTexasOutline(mainMapRef);
-      }
-      if (mini.map) {
-        mini.map.resize();
-        applySharedMapSetup(mini.map);
-        ensureTexasOutline(mini.map);
-      }
-    }, 150);
+    map._detourDead = false;
+    const origRemove = map.remove.bind(map);
+    map.remove = function () {
+      map._detourDead = true;
+      clearTimeout(map._detourLimitTimer);
+      if (map._detourObserver) map._detourObserver.disconnect();
+      origRemove();
+    };
+    return map;
   }
   function ensureMiniMap() {
     if (mini.map || !window.maplibregl) return mini.map;
     const el = document.getElementById('miniMap');
     if (!el) return null;
-    mini.map = new maplibregl.Map({
-      container: el,
-      style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+    mini.map = createDetourMap(el, {
       center: [-97.7431, 30.2672],
       zoom: 15,
-      minZoom: MAP_SETUP.minZoom,
-      maxZoom: MAP_SETUP.maxZoom,
-      maxBounds: MAP_SETUP.maxBounds,
-      pitch: MAP_SETUP.pitch,
-      bearing: MAP_SETUP.bearing,
-      renderWorldCopies: MAP_SETUP.renderWorldCopies,
-      attributionControl: false,
-      scrollZoom: MAP_SETUP.scrollZoom,
-      boxZoom: MAP_SETUP.boxZoom,
-      dragRotate: MAP_SETUP.dragRotate,
-      doubleClickZoom: MAP_SETUP.doubleClickZoom,
-      touchZoomRotate: MAP_SETUP.touchZoomRotate
+      attributionControl: false
     });
-    enableMapGestures(mini.map);
-    mini.map.on('load', () => {
-      mini.map.resize();
-      ensureTexasOutline(mini.map);
-      scheduleBoundsRefresh();
-    });
-    mini.map.addControl(new maplibregl.NavigationControl({ showCompass: false, visualizePitch: false }), 'bottom-right');
     const wrap = document.getElementById('miniMapWrap');
     ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(type => {
       wrap.addEventListener(type, ev => ev.stopPropagation());
@@ -2555,7 +2717,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       map.jumpTo({ center: [Math.min(TEXAS_BOUNDS[1][0], Math.max(TEXAS_BOUNDS[0][0], spec.lng)), Math.min(TEXAS_BOUNDS[1][1], Math.max(TEXAS_BOUNDS[0][1], spec.lat))], zoom: 15, pitch: 0, bearing: 0 });
       placeMiniMarker(spec);
       map.resize();
-      ensureTexasOutline(map);
+      ensureTexasLayers(map);
     };
     if (map.isStyleLoaded()) apply();
     else map.once('load', apply);
@@ -2569,7 +2731,6 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!mini.map || !mini.spec || mini.spec.missing) return;
       mini.map.resize();
       mini.map.jumpTo({ center: [Math.min(TEXAS_BOUNDS[1][0], Math.max(TEXAS_BOUNDS[0][0], mini.spec.lng)), Math.min(TEXAS_BOUNDS[1][1], Math.max(TEXAS_BOUNDS[0][1], mini.spec.lat))], zoom: 15 });
-      scheduleBoundsRefresh();
     }, 40);
   });
   document.getElementById('btnCloseMini').addEventListener('click', collapseMiniMap);
@@ -2729,32 +2890,18 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
     let map;
     try {
-      map = new maplibregl.Map({
-        container: container,
-        style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+      map = createDetourMap(container, {
         center: [-98.5, 31.0],
         zoom: 5.8,
-        minZoom: MAP_SETUP.minZoom,
-        maxZoom: MAP_SETUP.maxZoom,
-        maxBounds: MAP_SETUP.maxBounds,
-        renderWorldCopies: MAP_SETUP.renderWorldCopies,
-        pitch: MAP_SETUP.pitch,
-        bearing: MAP_SETUP.bearing,
-        maxPitch: 0,
-        attributionControl: true,
-        scrollZoom: MAP_SETUP.scrollZoom,
-        boxZoom: MAP_SETUP.boxZoom,
-        dragRotate: MAP_SETUP.dragRotate,
-        doubleClickZoom: MAP_SETUP.doubleClickZoom,
-        touchZoomRotate: MAP_SETUP.touchZoomRotate
+        pitch: 0,
+        bearing: 0,
+        attributionControl: true
       });
+      if (!map) throw new Error('map unavailable');
     } catch (e) {
       fallback.hidden = false;
       return;
     }
-    mainMapRef = map;
-    enableMapGestures(map);
-    map.addControl(new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }), 'bottom-right');
 
     const routeMarkers = [];
     let trafficOn = false;
@@ -3252,14 +3399,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }
     function applyMapPadding() {
       if (!map) return { top: 0, bottom: 0, left: 0, right: 0 };
-      const pad = { top: 0, bottom: 0, left: 0, right: 0 };
-      map.setPadding(pad);
-      return pad;
+      applyDetourLimits(map);
+      return map.getPadding();
     }
     function resetView() {
-      applySharedMapSetup(map);
-      const pad = applyMapPadding();
-      map.easeTo({ center: [-98.5, 31.0], zoom: Math.max(5.8, MAP_SETUP.minZoom), pitch: MAP_SETUP.pitch, bearing: MAP_SETUP.bearing, duration: 700, padding: pad });
+      applyDetourLimits(map);
+      const pad = map.getPadding();
+      map.easeTo({ center: [-98.5, 31.0], zoom: Math.max(5.8, map.getMinZoom()), pitch: 0, bearing: 0, duration: 700, padding: pad });
     }
 
     mapView.sync = function () {
@@ -3276,7 +3422,6 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!map) return;
       map.resize();
       if (mini.map) mini.map.resize();
-      scheduleBoundsRefresh();
     };
     mapView.focusFailure = function (id) {
       const f = FAILURES_DATA.find(x => x.id === id);
@@ -3318,12 +3463,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     map.on('load', () => {
       ensureFailureLayers();
       ensureRouteLayers();
-      ensureTexasOutline(map);
+      ensureTexasLayers(map);
       mapView.sync();
       mapView.ready = true;
       applyMapPadding();
       resetView();
-      scheduleBoundsRefresh();
       window.__detourMap = {
         kind: 'maplibre',
         pitch: () => map.getPitch(),
@@ -3331,9 +3475,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         camera: () => ({ pitch: map.getPitch(), zoom: map.getZoom(), center: map.getCenter() }),
         resetView: resetView,
         setZoom: (z) => { map.easeTo({ zoom: z, duration: 0 }); },
-        bounds: () => ({ minZoom: map.getMinZoom(), maxZoom: map.getMaxZoom(), maxBounds: map.getMaxBounds(), padding: map.getPadding(), view: map.getBounds(), outline: !!map.getLayer('texas-outline'), handlers: { scrollZoom: map.scrollZoom.isEnabled(), boxZoom: map.boxZoom.isEnabled(), dragRotate: map.dragRotate.isEnabled(), doubleClickZoom: map.doubleClickZoom.isEnabled(), touchZoomRotate: map.touchZoomRotate.isEnabled() } }),
+        jump: (lng, lat, z) => { map.jumpTo({ center: [lng, lat], zoom: z == null ? map.getZoom() : z }); },
+        bounds: () => ({ minZoom: map.getMinZoom(), maxZoom: map.getMaxZoom(), maxBounds: map.getMaxBounds(), padding: map.getPadding(), view: map.getBounds(), outline: !!map.getLayer('texas-outline'), mask: !!map.getLayer('texas-mask'), handlers: { scrollZoom: map.scrollZoom.isEnabled(), boxZoom: map.boxZoom.isEnabled(), dragRotate: map.dragRotate.isEnabled(), doubleClickZoom: map.doubleClickZoom.isEnabled(), touchZoomRotate: map.touchZoomRotate.isEnabled() } }),
         project: (lngLat) => map.project(lngLat),
-        mini: () => mini.map ? { zoom: mini.map.getZoom(), minZoom: mini.map.getMinZoom(), maxZoom: mini.map.getMaxZoom(), maxBounds: mini.map.getMaxBounds(), center: mini.map.getCenter(), outline: !!mini.map.getLayer('texas-outline'), view: mini.map.getBounds() } : null,
+        mini: () => mini.map ? { zoom: mini.map.getZoom(), minZoom: mini.map.getMinZoom(), maxZoom: mini.map.getMaxZoom(), maxBounds: mini.map.getMaxBounds(), center: mini.map.getCenter(), outline: !!mini.map.getLayer('texas-outline'), mask: !!mini.map.getLayer('texas-mask'), view: mini.map.getBounds(), padding: mini.map.getPadding() } : null,
+        miniProject: (lngLat) => mini.map ? mini.map.project(lngLat) : null,
+        miniSetZoom: (z) => { if (mini.map) mini.map.jumpTo({ center: mini.map.getCenter(), zoom: z }); },
+        miniJump: (lng, lat, z) => { if (mini.map) mini.map.jumpTo({ center: [lng, lat], zoom: z == null ? mini.map.getZoom() : z }); },
         focusFailure: (id) => {
           const f = FAILURES_DATA.find(x => x.id === id);
           if (!f) return;

@@ -188,7 +188,24 @@
   .mapmarker.fail span { width: 16px; height: 16px; background: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.9), 0 0 0 2px #7f1d1d; }
   .mapmarker.route span { background: #14b8a6; color: #04201c; }
   .mapmarker.route.done span { background: #22c55e; color: #05200e; }
-  .maplibregl-ctrl-bottom-right { bottom: 28px; }
+  .maplibregl-ctrl-bottom-right { bottom: 118px; }
+  .timeline { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; background: rgba(8,12,18,.74); backdrop-filter: blur(8px); border: 1px solid rgba(148,163,184,.28); border-radius: 12px; padding: 8px 10px 9px; }
+  .timeline .trow { display: flex; align-items: center; gap: 8px; }
+  .timeline button { border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 9px; min-height: 36px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+  .timeline button[aria-pressed="true"] { background: #e6edf3; color: #0b0f14; border-color: #e6edf3; font-weight: 700; }
+  .countpill { flex: 1 1 auto; min-width: 0; color: #e6edf3; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sliderwrap { position: relative; margin-top: 8px; height: 28px; }
+  .sliderwrap input[type=range] { width: 100%; margin: 8px 0 0; accent-color: #f59e0b; }
+  .fsdticks { position: absolute; left: 8px; right: 8px; top: 0; height: 14px; pointer-events: none; }
+  .fsdtick { pointer-events: auto; position: absolute; top: 0; width: 12px; height: 14px; margin-left: -6px; border: 0; padding: 0; background: transparent; cursor: pointer; }
+  .fsdtick::before { content: ""; display: block; width: 2px; height: 12px; margin: 0 auto; background: #fbbf24; border-radius: 1px; box-shadow: 0 0 4px rgba(251,191,36,.8); }
+  .ticklabel { position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%); background: #111827; color: #fde68a; border: 1px solid #92400e; border-radius: 6px; padding: 2px 6px; font-size: 11px; white-space: nowrap; pointer-events: none; z-index: 2; }
+  .ticklabel[hidden] { display: none; }
+  .maphint { bottom: 98px; }
+  @media (max-width: 520px) {
+    .countpill { white-space: normal; line-height: 1.25; font-size: 11px; }
+    .timeline .trow { align-items: flex-start; }
+  }
 </style>
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 </head>
@@ -204,6 +221,7 @@
   <section class="tabpane" id="tabMap" role="tabpanel">
     <div class="maptools">
       <button class="chip" type="button" id="btnTraffic" aria-pressed="false">Traffic</button>
+      <button class="chip" type="button" id="btnHeatmap" aria-pressed="false">Heatmap</button>
     </div>
     <div class="chips mapdays" id="mapDays" role="group" aria-label="show route day on map"></div>
     <div class="chips" id="chips" role="group" aria-label="filters"></div>
@@ -213,7 +231,19 @@
         <button id="btnResetView" type="button">Reset View</button>
       </div>
       <div class="hudnotice" id="hudNotice" hidden></div>
-      <div class="maphint">drag to pan · pinch to zoom · tap a pin</div>
+      <div class="maphint">drag to pan · pinch to zoom · tap a pin or cluster</div>
+      <div class="timeline" id="timeline">
+        <div class="trow">
+          <button type="button" id="btnPlay" aria-pressed="false">Play</button>
+          <button type="button" id="btnAllDates" aria-pressed="true">All Dates</button>
+          <div class="countpill" id="countPill">Showing 0 / 0 failures</div>
+        </div>
+        <div class="sliderwrap">
+          <div class="fsdticks" id="fsdTicks"></div>
+          <div class="ticklabel" id="tickLabel" hidden></div>
+          <input type="range" id="dateSlider" min="0" max="1" value="1" step="1" aria-label="failure date">
+        </div>
+      </div>
       <div class="fallback" id="globeFallback" hidden>map couldn't load (needs internet for MapLibre, or WebGL). The pin list below still works.</div>
     </div>
     <div class="maplegend" id="mapLegend"></div>
@@ -281,7 +311,7 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 // === SUNDAY SCAN DATA START ===
-// Update only these two arrays (and SCAN_INFO) each Sunday, then regenerate index.html.
+// Update FAILURES_DATA, ROUTE_LEGS, FSD_VERSIONS, and SCAN_INFO each Sunday, then regenerate index.html.
 const SCAN_INFO = {"last_scan": "2026-12-27", "routes": "tue dec 29 2026 - sat jan 2 2027"};
 
 const FAILURES_DATA = [
@@ -427,6 +457,20 @@ const FAILURES_DATA = [
   "fsd_version": null,
   "date_note": "Electrek write-up 2026-09-14; Reddit post ~Sept 2026"
  }
+];
+
+// FSD_VERSIONS: public rollout ticks for the Tab 1 timeline.
+// Shape: { version: "v15.x", date: "YYYY-MM-DD", source: "https://..." }
+// Only add a row when a public tracker or news page states that version's release date.
+// On Sunday updates, open the source URL, confirm the date, then append the entry.
+// Leave this array empty if nothing can be verified; the slider then draws no ticks.
+const FSD_VERSIONS = [
+  { version: "v15.0.1", date: "2026-11-21", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.11/release-notes" },
+  { version: "v15.0.2", date: "2026-12-02", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.12/release-notes" },
+  { version: "v15.0.3", date: "2026-12-07", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.13/release-notes" },
+  { version: "v15.1.1", date: "2026-12-13", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.6/release-notes" },
+  { version: "v15.1.2", date: "2026-12-15", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.7/release-notes" },
+  { version: "v15.1.3", date: "2026-12-17", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.8/release-notes" }
 ];
 
 const ROUTE_LEGS = [
@@ -1771,6 +1815,120 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     return f.type === k;
   }
   function passes(f) { return matches(f, filter); }
+
+  const FAIL_DATES = FAILURES_DATA.map(f => f.date).filter(Boolean).sort();
+  const DATE_MIN = FAIL_DATES[0] || '';
+  const DATE_MAX = FAIL_DATES[FAIL_DATES.length - 1] || '';
+  let allDates = true;
+  let throughDate = DATE_MAX;
+  let playTimer = null;
+  function dayNum(iso) { return Math.round(Date.parse(iso + 'T00:00:00Z') / 86400000); }
+  function isoFromDay(n) { return new Date(n * 86400000).toISOString().slice(0, 10); }
+  function shortDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso + 'T00:00:00Z');
+    return d.toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  }
+  function inTimeline(f) {
+    if (allDates) return true;
+    return !!(f.date && throughDate && f.date <= throughDate);
+  }
+  function mapPasses(f) { return passes(f) && inTimeline(f); }
+  function updateCountPill() {
+    const pill = document.getElementById('countPill');
+    if (!pill) return;
+    const total = PINNABLE.filter(passes).length;
+    const shown = PINNABLE.filter(mapPasses).length;
+    let text = 'Showing ' + shown + ' / ' + total + ' failures';
+    text += allDates ? ' · all dates' : ' · through ' + shortDate(throughDate);
+    if (REVIEW.length) text += ' · ' + REVIEW.length + ' need review';
+    pill.textContent = text;
+  }
+  function syncTimelineUi() {
+    const slider = document.getElementById('dateSlider');
+    const allBtn = document.getElementById('btnAllDates');
+    if (slider && DATE_MIN && DATE_MAX) {
+      slider.min = String(dayNum(DATE_MIN));
+      slider.max = String(dayNum(DATE_MAX));
+      slider.value = String(dayNum(allDates ? DATE_MAX : throughDate));
+    }
+    if (allBtn) allBtn.setAttribute('aria-pressed', String(allDates));
+    updateCountPill();
+  }
+  function applyTimeline() {
+    syncTimelineUi();
+    renderPinList();
+    if (globe.applyFilter) globe.applyFilter();
+  }
+  function stopPlay() {
+    if (playTimer) { clearInterval(playTimer); playTimer = null; }
+    const b = document.getElementById('btnPlay');
+    if (b) { b.textContent = 'Play'; b.setAttribute('aria-pressed', 'false'); }
+  }
+  function startPlay() {
+    if (!DATE_MIN || !DATE_MAX) return;
+    stopPlay();
+    allDates = false;
+    throughDate = DATE_MIN;
+    applyTimeline();
+    const b = document.getElementById('btnPlay');
+    if (b) { b.textContent = 'Pause'; b.setAttribute('aria-pressed', 'true'); }
+    playTimer = setInterval(() => {
+      const next = Math.min(dayNum(DATE_MAX), dayNum(throughDate) + 7);
+      throughDate = isoFromDay(next);
+      applyTimeline();
+      if (dayNum(throughDate) >= dayNum(DATE_MAX)) stopPlay();
+    }, 800);
+  }
+  function renderFsdTicks() {
+    const box = document.getElementById('fsdTicks');
+    const label = document.getElementById('tickLabel');
+    if (!box) return;
+    box.innerHTML = '';
+    if (!DATE_MIN || !DATE_MAX || !Array.isArray(FSD_VERSIONS) || !FSD_VERSIONS.length) return;
+    const a = dayNum(DATE_MIN), b = dayNum(DATE_MAX);
+    const span = Math.max(1, b - a);
+    FSD_VERSIONS.forEach(v => {
+      if (!v || !v.date || !v.version) return;
+      if (v.date < DATE_MIN || v.date > DATE_MAX) return;
+      const tick = document.createElement('button');
+      tick.type = 'button';
+      tick.className = 'fsdtick';
+      tick.style.left = (((dayNum(v.date) - a) / span) * 100) + '%';
+      tick.title = v.version;
+      tick.setAttribute('aria-label', v.version + ' · ' + v.date);
+      function show() {
+        if (!label) return;
+        label.hidden = false;
+        label.textContent = v.version;
+        label.style.left = tick.style.left;
+      }
+      tick.addEventListener('mouseenter', show);
+      tick.addEventListener('focus', show);
+      tick.addEventListener('click', ev => { ev.preventDefault(); show(); });
+      box.appendChild(tick);
+    });
+  }
+  function initTimeline() {
+    renderFsdTicks();
+    syncTimelineUi();
+    const slider = document.getElementById('dateSlider');
+    const playBtn = document.getElementById('btnPlay');
+    const allBtn = document.getElementById('btnAllDates');
+    if (slider) slider.addEventListener('input', () => {
+      stopPlay();
+      allDates = false;
+      throughDate = isoFromDay(Number(slider.value));
+      applyTimeline();
+    });
+    if (playBtn) playBtn.addEventListener('click', () => { if (playTimer) stopPlay(); else startPlay(); });
+    if (allBtn) allBtn.addEventListener('click', () => {
+      stopPlay();
+      allDates = !allDates;
+      if (allDates) throughDate = DATE_MAX;
+      applyTimeline();
+    });
+  }
   function renderChips() {
     const box = document.getElementById('chips');
     box.innerHTML = '';
@@ -1780,14 +1938,14 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.type = 'button'; b.className = 'chip'; b.dataset.filter = k;
       b.setAttribute('aria-pressed', String(filter === k));
       b.innerHTML = esc(label) + '<span class="n">' + n + '</span>';
-      b.addEventListener('click', () => { filter = k; renderChips(); renderPinList(); globe.applyFilter(); });
+      b.addEventListener('click', () => { filter = k; renderChips(); renderPinList(); updateCountPill(); globe.applyFilter(); });
       box.appendChild(b);
     });
   }
   function renderPinList() {
     const box = document.getElementById('pinlist');
     box.innerHTML = '';
-    PINNABLE.filter(passes).forEach(f => {
+    PINNABLE.filter(mapPasses).forEach(f => {
       const b = document.createElement('button');
       b.type = 'button';
       b.innerHTML = '<span class="dot"></span>' + esc(f.id) + ' · ' + esc(f.title);
@@ -1850,7 +2008,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       else store.del(STATUS_DATE_KEY(f.id));
       document.querySelectorAll('#statusSel button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
       document.getElementById('statusDate').textContent = statusDate(f) ? 'recorded ' + statusDate(f) : '';
-      renderChips(); renderPinList(); globe.applyFilter();
+      renderChips(); renderPinList(); updateCountPill(); globe.applyFilter();
       toast('saved: ' + STATUS_LABEL[b.dataset.status]);
     });
     document.getElementById('btnCopyLoc').addEventListener('click', () => {
@@ -2039,10 +2197,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true, showCompass: true }), 'bottom-right');
 
-    const failureMarkers = [];
     const routeMarkers = [];
     let trafficOn = false;
     let trafficKeyUsed = '';
+    let heatmapOn = false;
+    let failureLayersReady = false;
 
     function trafficKey() { return (store.get('detour.traffic.tomtom') || '').trim(); }
     function setTrafficChip(on) {
@@ -2119,11 +2278,137 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       });
     }
 
+    function filteredFailures() {
+      return PINNABLE.filter(f => mapPasses(f) && hasCoords(f.lat, f.lng));
+    }
+    function failureGeoJSON() {
+      return {
+        type: 'FeatureCollection',
+        features: filteredFailures().map(f => ({
+          type: 'Feature',
+          properties: { id: f.id, type: f.type, date: f.date || '' },
+          geometry: { type: 'Point', coordinates: [f.lng, f.lat] }
+        }))
+      };
+    }
+    function setHeatmapChip(on) {
+      const b = document.getElementById('btnHeatmap');
+      if (b) b.setAttribute('aria-pressed', String(!!on));
+    }
+    function setHeatmapVisible(on) {
+      if (!map.getLayer('failure-heatmap')) return;
+      map.setLayoutProperty('failure-heatmap', 'visibility', on ? 'visible' : 'none');
+    }
+    function ensureFailureLayers() {
+      const data = failureGeoJSON();
+      if (!map.getSource('failures')) {
+        map.addSource('failures', {
+          type: 'geojson',
+          data: data,
+          cluster: true,
+          clusterMaxZoom: 13,
+          clusterRadius: 48
+        });
+      } else {
+        map.getSource('failures').setData(data);
+      }
+      if (!map.getSource('failures-heat')) {
+        map.addSource('failures-heat', { type: 'geojson', data: data });
+      } else {
+        map.getSource('failures-heat').setData(data);
+      }
+      if (!map.getLayer('failure-heatmap')) {
+        map.addLayer({
+          id: 'failure-heatmap',
+          type: 'heatmap',
+          source: 'failures-heat',
+          maxzoom: 16,
+          layout: { visibility: heatmapOn ? 'visible' : 'none' },
+          paint: {
+            'heatmap-weight': 1,
+            'heatmap-intensity': ['interpolate', ['linear'], ['zoom'], 8, 0.7, 13, 1.15],
+            'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 8, 18, 13, 32, 15, 22],
+            'heatmap-color': [
+              'interpolate', ['linear'], ['heatmap-density'],
+              0, 'rgba(0,0,0,0)',
+              0.15, 'rgba(245,158,11,0.35)',
+              0.4, 'rgba(249,115,22,0.62)',
+              0.7, 'rgba(185,28,28,0.82)',
+              1, 'rgba(127,29,29,0.94)'
+            ],
+            'heatmap-opacity': ['interpolate', ['linear'], ['zoom'], 12, 0.82, 14, 0.48, 15, 0]
+          }
+        });
+      }
+      if (!map.getLayer('failure-clusters')) {
+        map.addLayer({
+          id: 'failure-clusters',
+          type: 'circle',
+          source: 'failures',
+          filter: ['has', 'point_count'],
+          paint: {
+            'circle-color': '#ef4444',
+            'circle-radius': ['step', ['get', 'point_count'], 16, 4, 20, 8, 24],
+            'circle-stroke-width': 2,
+            'circle-stroke-color': '#7f1d1d',
+            'circle-opacity': 0.92
+          }
+        });
+        map.addLayer({
+          id: 'failure-cluster-count',
+          type: 'symbol',
+          source: 'failures',
+          filter: ['has', 'point_count'],
+          layout: {
+            'text-field': ['get', 'point_count_abbreviated'],
+            'text-size': 12
+          },
+          paint: { 'text-color': '#fff7f7' }
+        });
+        map.addLayer({
+          id: 'failure-points',
+          type: 'circle',
+          source: 'failures',
+          filter: ['!', ['has', 'point_count']],
+          paint: {
+            'circle-color': '#ef4444',
+            'circle-radius': 8,
+            'circle-stroke-width': 2,
+            'circle-stroke-color': '#7f1d1d',
+            'circle-opacity': 0.95
+          }
+        });
+      }
+      failureLayersReady = true;
+      setHeatmapVisible(heatmapOn);
+    }
     function syncFailureMarkers() {
-      failureMarkers.forEach(m => {
-        const show = passes(m._failure);
-        m._el.style.display = show ? 'flex' : 'none';
-      });
+      if (!map.getSource('failures') && !map.isStyleLoaded()) return;
+      ensureFailureLayers();
+      updateCountPill();
+    }
+    function expandCluster(feat) {
+      const src = map.getSource('failures');
+      if (!src || !feat || !feat.properties) return;
+      const clusterId = feat.properties.cluster_id;
+      const center = feat.geometry.coordinates;
+      function go(zoom) {
+        const next = Math.min(18, Math.max(map.getZoom() + 0.6, Number(zoom) + 0.35));
+        map.easeTo({ center: center, zoom: next, duration: 500 });
+      }
+      try {
+        const ret = src.getClusterExpansionZoom(clusterId, (err, zoom) => {
+          if (!err && typeof zoom === 'number') go(zoom);
+        });
+        if (ret && typeof ret.then === 'function') ret.then(go).catch(() => {});
+      } catch (err) {}
+    }
+    function hitFailures(point) {
+      if (!failureLayersReady) return [];
+      const bbox = [[point.x - 22, point.y - 22], [point.x + 22, point.y + 22]];
+      const layers = ['failure-clusters', 'failure-cluster-count', 'failure-points'].filter(id => map.getLayer(id));
+      if (!layers.length) return [];
+      return map.queryRenderedFeatures(bbox, { layers: layers });
     }
 
     function ensureRouteLayers() {
@@ -2218,7 +2503,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           if (p) pts.push(p);
         }));
       } else {
-        PINNABLE.filter(passes).forEach(f => { if (hasCoords(f.lat, f.lng)) pts.push({ lat: f.lat, lng: f.lng }); });
+        PINNABLE.filter(mapPasses).forEach(f => { if (hasCoords(f.lat, f.lng)) pts.push({ lat: f.lat, lng: f.lng }); });
       }
       if (pts.length) {
         const b = new maplibregl.LngLatBounds();
@@ -2249,15 +2534,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
     map.on('error', () => {});
     map.on('load', () => {
-      PINNABLE.forEach(f => {
-        if (!hasCoords(f.lat, f.lng)) return;
-        const el = markerEl('fail', '', false);
-        el.addEventListener('click', ev => { ev.stopPropagation(); openSheet(f); });
-        const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([f.lng, f.lat]).addTo(map);
-        marker._failure = f;
-        marker._el = el;
-        failureMarkers.push(marker);
-      });
+      ensureFailureLayers();
       ensureRouteLayers();
       globe.sync();
       globe.ready = true;
@@ -2268,19 +2545,57 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         styleLoaded: () => map.isStyleLoaded(),
         camera: () => ({ pitch: map.getPitch(), zoom: map.getZoom(), center: map.getCenter() }),
         resetView: resetView,
+        setZoom: (z) => { map.easeTo({ zoom: z, duration: 0 }); },
         traffic: () => ({
           on: trafficOn,
           keySaved: !!trafficKey(),
           hasLayer: !!map.getLayer('tomtom-flow'),
           visibility: map.getLayer('tomtom-flow') ? map.getLayoutProperty('tomtom-flow', 'visibility') : 'missing'
         }),
+        heatmap: () => ({
+          on: heatmapOn,
+          hasLayer: !!map.getLayer('failure-heatmap'),
+          visibility: map.getLayer('failure-heatmap') ? map.getLayoutProperty('failure-heatmap', 'visibility') : 'missing',
+          opacity: map.getLayer('failure-heatmap') ? map.getPaintProperty('failure-heatmap', 'heatmap-opacity') : null,
+          features: map.getSource('failures-heat') ? filteredFailures().length : 0
+        }),
+        timeline: () => ({
+          allDates: allDates,
+          through: throughDate,
+          min: DATE_MIN,
+          max: DATE_MAX,
+          playing: !!playTimer,
+          shown: PINNABLE.filter(mapPasses).length,
+          total: PINNABLE.filter(passes).length,
+          pill: (document.getElementById('countPill') || {}).textContent || '',
+          ticks: document.querySelectorAll('.fsdtick').length
+        }),
+        failures: () => ({
+          clustered: !!(map.getSource('failures') && map.getSource('failures')._options && map.getSource('failures')._options.cluster),
+          sourceCount: filteredFailures().length,
+          clusters: map.getLayer('failure-clusters') ? map.queryRenderedFeatures({ layers: ['failure-clusters'] }).map(f => ({ count: f.properties.point_count, id: f.properties.cluster_id })) : [],
+          points: map.getLayer('failure-points') ? map.queryRenderedFeatures({ layers: ['failure-points'] }).map(f => f.properties.id) : []
+        }),
+        tapAt: (x, y) => {
+          const hits = hitFailures({ x: x, y: y });
+          return hits.map(f => ({ layer: f.layer && f.layer.id, id: f.properties && (f.properties.id || f.properties.cluster_id), count: f.properties && f.properties.point_count }));
+        },
         markers: () => {
           const out = [];
-          failureMarkers.forEach(m => {
-            if (m._el.style.display === 'none') return;
-            const r = m._el.getBoundingClientRect();
-            out.push({ kind: 'failure', label: m._failure.id, w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2 });
-          });
+          const canvas = map.getCanvas();
+          const rect = canvas.getBoundingClientRect();
+          if (map.getLayer('failure-points')) {
+            map.queryRenderedFeatures({ layers: ['failure-points'] }).forEach(f => {
+              const p = map.project(f.geometry.coordinates);
+              out.push({ kind: 'failure', label: f.properties.id, w: 44, h: 44, x: rect.left + p.x, y: rect.top + p.y });
+            });
+          }
+          if (map.getLayer('failure-clusters')) {
+            map.queryRenderedFeatures({ layers: ['failure-clusters'] }).forEach(f => {
+              const p = map.project(f.geometry.coordinates);
+              out.push({ kind: 'cluster', label: String(f.properties.point_count), w: 44, h: 44, x: rect.left + p.x, y: rect.top + p.y, clusterId: f.properties.cluster_id });
+            });
+          }
           routeMarkers.forEach(m => {
             const r = m._el.getBoundingClientRect();
             out.push({ kind: 'route', label: m._el.textContent.trim(), w: r.width, h: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2, stop: m._stop && m._stop.n });
@@ -2299,8 +2614,30 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       };
     });
 
+    map.on('click', ev => {
+      const hits = hitFailures(ev.point);
+      if (!hits.length) return;
+      const cluster = hits.find(f => f.properties && f.properties.cluster);
+      if (cluster) { expandCluster(cluster); return; }
+      const point = hits.find(f => f.properties && f.properties.id);
+      if (!point) return;
+      const found = PINNABLE.find(f => f.id === point.properties.id);
+      if (found) openSheet(found);
+    });
+    map.on('mouseenter', 'failure-clusters', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'failure-clusters', () => { map.getCanvas().style.cursor = ''; });
+    map.on('mouseenter', 'failure-points', () => { map.getCanvas().style.cursor = 'pointer'; });
+    map.on('mouseleave', 'failure-points', () => { map.getCanvas().style.cursor = ''; });
+
     const trafficBtn = document.getElementById('btnTraffic');
     if (trafficBtn) trafficBtn.addEventListener('click', () => setTraffic(!trafficOn));
+    const heatBtn = document.getElementById('btnHeatmap');
+    if (heatBtn) heatBtn.addEventListener('click', () => {
+      heatmapOn = !heatmapOn;
+      setHeatmapChip(heatmapOn);
+      if (map.isStyleLoaded()) ensureFailureLayers();
+      setHeatmapVisible(heatmapOn);
+    });
     document.getElementById('btnResetView').addEventListener('click', resetView);
     window.addEventListener('resize', globe.resize);
     map.on('error', ev => {
@@ -2793,6 +3130,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   migrateLegacyStatuses();
   refreshAnchorState();
   refreshTrafficKeyField();
+  initTimeline();
   renderChips(); renderPinList(); renderReview(); renderMapDays();
   currentDay = pickDefaultDay();
   renderDaybar(); renderDay();

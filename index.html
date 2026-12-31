@@ -138,6 +138,9 @@
     .legs { grid-template-columns: 1fr 1fr; align-items: start; }
     .sheet { border-radius: 18px 18px 0 0; }
   }
+  @media (max-width: 699px) {
+    .mapwrap { height: min(92vh, 760px); min-height: 520px; }
+  }
   @media (max-width: 360px) {
     .actions { grid-template-columns: 1fr; }
     .statussel { grid-template-columns: 1fr; }
@@ -2137,6 +2140,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (isoBtn) isoBtn.setAttribute('aria-pressed', String(timelineMode === 'isolated'));
     updateCountPill();
     placeReleaseCard();
+    if (mapView.resize) mapView.resize();
   }
   function applyTimeline() {
     syncTimelineUi();
@@ -2383,7 +2387,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       center: [-97.7431, 30.2672],
       zoom: 15,
       minZoom: 5,
-      maxBounds: [[-107.0, 25.5], [-93.0, 36.8]],
+      maxBounds: [[-106.8, 25.6], [-93.3, 36.6]],
       pitch: 0,
       attributionControl: false
     });
@@ -2434,7 +2438,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const map = ensureMiniMap();
     if (!map) return;
     const apply = () => {
-      map.jumpTo({ center: [Math.min(-93, Math.max(-107, spec.lng)), Math.min(36.8, Math.max(25.5, spec.lat))], zoom: 15, pitch: 0, bearing: 0 });
+      map.jumpTo({ center: [Math.min(-93.3, Math.max(-106.8, spec.lng)), Math.min(36.6, Math.max(25.6, spec.lat))], zoom: 15, pitch: 0, bearing: 0 });
       placeMiniMarker(spec);
       map.resize();
     };
@@ -2449,7 +2453,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     setTimeout(() => {
       if (!mini.map || !mini.spec || mini.spec.missing) return;
       mini.map.resize();
-      mini.map.jumpTo({ center: [Math.min(-93, Math.max(-107, mini.spec.lng)), Math.min(36.8, Math.max(25.5, mini.spec.lat))], zoom: 15 });
+      mini.map.jumpTo({ center: [Math.min(-93.3, Math.max(-106.8, mini.spec.lng)), Math.min(36.6, Math.max(25.6, mini.spec.lat))], zoom: 15 });
     }, 40);
   });
   document.getElementById('btnCloseMini').addEventListener('click', collapseMiniMap);
@@ -2612,10 +2616,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       map = new maplibregl.Map({
         container: container,
         style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-        center: [-99.9018, 31.9686],
-        zoom: 5.5,
+        center: [-98.5, 31.0],
+        zoom: 5.8,
         minZoom: 5,
-        maxBounds: [[-107.0, 25.5], [-93.0, 36.8]],
+        maxBounds: [[-106.8, 25.6], [-93.3, 36.6]],
         pitch: 45,
         bearing: -18,
         maxPitch: 60,
@@ -3066,30 +3070,70 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }
 
     function clampLngLat(lng, lat) {
-      const x = Math.min(-93.0, Math.max(-107.0, Number(lng)));
-      const y = Math.min(36.8, Math.max(25.5, Number(lat)));
+      const x = Math.min(-93.3, Math.max(-106.8, Number(lng)));
+      const y = Math.min(36.6, Math.max(25.6, Number(lat)));
       return [x, y];
     }
+    function overlayPadding() {
+      const mapBox = container.getBoundingClientRect();
+      function overlapBottom(el) {
+        if (!el || el.hidden) return 0;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < mapBox.top || r.top > mapBox.bottom) return 0;
+        return Math.max(0, mapBox.bottom - Math.max(r.top, mapBox.top));
+      }
+      function overlapTop(el) {
+        if (!el || el.hidden) return 0;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < mapBox.top || r.top > mapBox.bottom) return 0;
+        if (r.top - mapBox.top > mapBox.height * 0.35) return 0;
+        return Math.max(0, Math.min(r.bottom, mapBox.bottom) - mapBox.top);
+      }
+      const timeline = document.getElementById('timeline');
+      const card = document.getElementById('releaseCard');
+      const reset = document.getElementById('btnResetView');
+      const top = Math.max(overlapTop(reset), 12);
+      const bottom = Math.max(overlapBottom(timeline), overlapBottom(card), 12);
+      return { top: Math.ceil(top + 8), bottom: Math.ceil(bottom + 8), left: 12, right: 12 };
+    }
+    function visibleMapBottom() {
+      const mapBox = container.getBoundingClientRect();
+      let edge = mapBox.bottom;
+      ['timeline', 'releaseCard'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el || el.hidden) return;
+        const r = el.getBoundingClientRect();
+        if (r.bottom < mapBox.top || r.top > mapBox.bottom) return;
+        edge = Math.min(edge, Math.max(r.top, mapBox.top));
+      });
+      return edge - mapBox.top;
+    }
+    function framedPadding() {
+      const pad = overlayPadding();
+      const maxBottom = Math.max(pad.bottom, container.clientHeight - pad.top - 28);
+      const limit = visibleMapBottom() - 16;
+      map.setPadding(pad);
+      map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 45, bearing: -18, padding: pad });
+      for (let i = 0; i < 8; i++) {
+        const south = Math.max(map.project([-97.3964, 27.8006]).y, map.project([-97.4975, 25.9017]).y);
+        if (south <= limit) break;
+        const next = Math.min(maxBottom, pad.bottom + Math.ceil((south - limit) * 2) + 8);
+        if (next <= pad.bottom + 1) break;
+        pad.bottom = next;
+        map.setPadding(pad);
+        map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 45, bearing: -18, padding: pad });
+      }
+      return pad;
+    }
+    function applyMapPadding() {
+      if (!map) return overlayPadding();
+      const pad = framedPadding();
+      map.setPadding(pad);
+      return pad;
+    }
     function resetView() {
-      const day = mapSelectedDay();
-      const pts = [];
-      PINNABLE.filter(mapPasses).forEach(f => { if (hasCoords(f.lat, f.lng)) pts.push({ lat: f.lat, lng: f.lng }); });
-      if (day) {
-        day.legs.forEach(leg => leg.stops.forEach(s => {
-          const p = plotPoint(s);
-          if (p) pts.push(p);
-        }));
-      }
-      if (pts.length) {
-        const b = new maplibregl.LngLatBounds();
-        pts.forEach(p => {
-          const c = clampLngLat(p.lng, p.lat);
-          b.extend(c);
-        });
-        map.fitBounds(b, { padding: 56, pitch: 45, bearing: -18, duration: 700, maxZoom: 12 });
-      } else {
-        map.easeTo({ center: [-99.9018, 31.9686], zoom: 5.5, pitch: 45, bearing: -18, duration: 700 });
-      }
+      const pad = applyMapPadding();
+      map.easeTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 45, bearing: -18, duration: 700, padding: pad });
     }
 
     mapView.sync = function () {
@@ -3102,7 +3146,18 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       syncFailureMarkers();
       if (mapView.sync) mapView.sync();
     };
-    mapView.resize = function () { if (map) map.resize(); };
+    mapView.resize = function () {
+      if (!map) return;
+      map.resize();
+      const c = map.getCenter();
+      const overview = Math.abs(map.getZoom() - 5.8) < 0.08 && Math.abs(c.lat - 31) < 0.25;
+      if (overview) {
+        const pad = applyMapPadding();
+        map.jumpTo({ center: [-98.5, 31.0], zoom: 5.8, pitch: 45, bearing: -18, padding: pad });
+      } else {
+        map.setPadding(overlayPadding());
+      }
+    };
     mapView.focusFailure = function (id) {
       const f = FAILURES_DATA.find(x => x.id === id);
       if (!f) return;
@@ -3145,6 +3200,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       ensureRouteLayers();
       mapView.sync();
       mapView.ready = true;
+      applyMapPadding();
       resetView();
       window.__detourMap = {
         kind: 'maplibre',
@@ -3153,7 +3209,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         camera: () => ({ pitch: map.getPitch(), zoom: map.getZoom(), center: map.getCenter() }),
         resetView: resetView,
         setZoom: (z) => { map.easeTo({ zoom: z, duration: 0 }); },
-        bounds: () => ({ minZoom: map.getMinZoom(), maxBounds: map.getMaxBounds() }),
+        bounds: () => ({ minZoom: map.getMinZoom(), maxBounds: map.getMaxBounds(), padding: map.getPadding() }),
+        project: (lngLat) => map.project(lngLat),
         mini: () => mini.map ? { zoom: mini.map.getZoom(), minZoom: mini.map.getMinZoom(), maxBounds: mini.map.getMaxBounds(), center: mini.map.getCenter() } : null,
         focusFailure: (id) => {
           const f = FAILURES_DATA.find(x => x.id === id);

@@ -53,7 +53,23 @@
   .typebadge.robotaxi { background: #4a1d2b; color: #fecdd3; }
   .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
   .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .25s ease; max-height: 86vh; overflow-y: auto; max-width: 720px; margin: 0 auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .25s ease; max-height: 86vh; overflow-y: auto; overflow-x: hidden; max-width: 720px; margin: 0 auto; }
+  .sheetgrid { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .sheetgrid #sheetBody { min-width: 0; width: 100%; }
+  .minimapwrap { position: relative; width: 100%; height: 200px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #05080c; flex: 0 0 auto; }
+  .minimapwrap[hidden] { display: none; }
+  #miniMap { width: 100%; height: 100%; }
+  .minimapempty { display: flex; align-items: center; justify-content: center; height: 100%; color: var(--muted); font-size: 13px; }
+  .minimapempty[hidden] { display: none; }
+  .minimapexpand { position: absolute; right: 8px; top: 8px; z-index: 2; border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 8px; min-height: 36px; padding: 6px 10px; cursor: pointer; }
+  .minimapwrap.expanded { position: fixed; inset: 0; z-index: 90; width: 100%; height: 100%; border-radius: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+  .minimapclose { display: none; position: absolute; left: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 2; border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 8px; min-height: 36px; padding: 6px 10px; cursor: pointer; }
+  .minimapwrap.expanded .minimapclose { display: inline-flex; }
+  @media (min-width: 600px) {
+    .sheet { max-width: min(960px, 100%); }
+    .sheetgrid { display: grid; grid-template-columns: minmax(0, 32%) minmax(0, 1fr); align-items: start; }
+    .minimapwrap { height: 280px; }
+  }
   .sheet.open { transform: translateY(0); }
   .grab { width: 42px; height: 5px; border-radius: 3px; background: #334155; margin: 2px auto 10px; }
   .sheet h2 { margin: 0 0 6px; font-size: 18px; padding-right: 36px; }
@@ -361,7 +377,15 @@
 <aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="grab"></div>
   <button class="close" id="sheetClose" type="button" aria-label="close">×</button>
-  <div id="sheetBody"></div>
+  <div class="sheetgrid">
+    <div class="minimapwrap" id="miniMapWrap" hidden>
+      <div id="miniMap" role="application" aria-label="pin mini map"></div>
+      <div class="minimapempty" id="miniMapEmpty" hidden>no location yet</div>
+      <button class="minimapexpand" id="btnExpandMini" type="button">Expand</button>
+      <button class="minimapclose" id="btnCloseMini" type="button">Close</button>
+    </div>
+    <div id="sheetBody"></div>
+  </div>
 </aside>
 <div class="manual" id="manualCopy" role="dialog" aria-modal="true" aria-label="copy manually" hidden>
   <div class="manualbox">
@@ -2210,8 +2234,15 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         (f.address ? '<div class="kv"><div class="k">location as logged</div><div class="small">' + esc(f.address) + '</div></div>' : '') +
         (f.clues ? '<div class="kv"><div class="k">clues</div><div class="small muted">' + esc(f.clues) + '</div></div>' : '') +
         (realUrl(f.source_url) ? '<div class="kv"><a class="src small" target="_blank" rel="noopener noreferrer" href="' + esc(f.source_url) + '">open source</a></div>' : '') +
+        '<button type="button" class="btn" data-review="' + esc(f.id) + '">Open card</button>' +
         '</div>';
     }).join('');
+    box.querySelectorAll('button[data-review]').forEach(b => {
+      b.addEventListener('click', () => {
+        const f = FAILURES_DATA.find(x => x.id === b.dataset.review);
+        if (f) openSheet(f);
+      });
+    });
   }
 
   // ---------- bottom sheet ----------
@@ -2304,9 +2335,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     sheet.hidden = false;
     requestAnimationFrame(() => { sheet.classList.add('open'); backdrop.classList.add('open'); });
+    syncMiniMap(miniSpecForFailure(f));
   }
   let sheetCloseTimer = null;
   function closeSheet() {
+    collapseMiniMap();
     sheet.classList.remove('open'); backdrop.classList.remove('open');
     sheetId = null;
     clearTimeout(sheetCloseTimer);
@@ -2316,6 +2349,99 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   document.getElementById('sheetClose').addEventListener('click', closeSheet);
   backdrop.addEventListener('click', closeSheet);
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+  const mini = { map: null, marker: null, heading: null, spec: null };
+  function miniSpecForFailure(f) {
+    if (!hasCoords(f.lat, f.lng)) return { missing: true };
+    let color = '#ef4444';
+    if (compareOn) {
+      const st = compareState(f, compareBuildA, compareBuildB);
+      color = st === 'fixed' ? '#22c55e' : st === 'regression' ? '#f59e0b' : st === 'untested' ? '#64748b' : '#ef4444';
+    }
+    return { lat: f.lat, lng: f.lng, kind: 'fail', color: color, regression: isRegression(f.id), heading: isNum(f.heading) ? f.heading : null };
+  }
+  function collapseMiniMap() {
+    const wrap = document.getElementById('miniMapWrap');
+    if (wrap) wrap.classList.remove('expanded');
+    if (mini.map) setTimeout(() => mini.map && mini.map.resize(), 40);
+  }
+  function ensureMiniMap() {
+    if (mini.map || !window.maplibregl) return mini.map;
+    const el = document.getElementById('miniMap');
+    if (!el) return null;
+    mini.map = new maplibregl.Map({
+      container: el,
+      style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
+      center: [-97.7431, 30.2672],
+      zoom: 16,
+      pitch: 0,
+      attributionControl: false
+    });
+    mini.map.addControl(new maplibregl.NavigationControl({ showCompass: false, visualizePitch: false }), 'top-left');
+    const wrap = document.getElementById('miniMapWrap');
+    ['pointerdown', 'mousedown', 'touchstart', 'click', 'wheel'].forEach(type => {
+      wrap.addEventListener(type, ev => ev.stopPropagation());
+    });
+    return mini.map;
+  }
+  function placeMiniMarker(spec) {
+    if (mini.marker) { mini.marker.remove(); mini.marker = null; }
+    if (mini.heading) { mini.heading.remove(); mini.heading = null; }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'mapmarker ' + (spec.kind === 'route' ? 'route' : 'fail') + (spec.done ? ' done' : '');
+    const dot = document.createElement('span');
+    if (spec.kind === 'route') dot.textContent = spec.label || '';
+    if (spec.color) dot.style.background = spec.color;
+    if (spec.regression) dot.style.boxShadow = '0 0 0 3px #f59e0b';
+    btn.appendChild(dot);
+    mini.marker = new maplibregl.Marker({ element: btn, anchor: 'center' }).setLngLat([spec.lng, spec.lat]).addTo(mini.map);
+    if (isNum(spec.heading)) {
+      const arrow = document.createElement('div');
+      arrow.textContent = '▲';
+      arrow.style.cssText = 'color:#fecaca;font-size:16px;transform:rotate(' + spec.heading + 'deg);';
+      mini.heading = new maplibregl.Marker({ element: arrow, anchor: 'center' }).setLngLat([spec.lng, spec.lat]).addTo(mini.map);
+    }
+  }
+  function syncMiniMap(spec) {
+    const wrap = document.getElementById('miniMapWrap');
+    const empty = document.getElementById('miniMapEmpty');
+    const mapEl = document.getElementById('miniMap');
+    if (!wrap) return;
+    mini.spec = spec;
+    wrap.classList.remove('expanded');
+    if (!spec) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    if (spec.missing) {
+      if (mapEl) mapEl.hidden = true;
+      if (empty) empty.hidden = false;
+      document.getElementById('btnExpandMini').hidden = true;
+      return;
+    }
+    if (mapEl) mapEl.hidden = false;
+    if (empty) empty.hidden = true;
+    document.getElementById('btnExpandMini').hidden = false;
+    const map = ensureMiniMap();
+    if (!map) return;
+    const apply = () => {
+      map.jumpTo({ center: [spec.lng, spec.lat], zoom: 16, pitch: 0, bearing: 0 });
+      placeMiniMarker(spec);
+      map.resize();
+    };
+    if (map.isStyleLoaded()) apply();
+    else map.once('load', apply);
+    setTimeout(() => { if (mini.map) mini.map.resize(); }, 280);
+  }
+  document.getElementById('btnExpandMini').addEventListener('click', () => {
+    const wrap = document.getElementById('miniMapWrap');
+    wrap.classList.add('expanded');
+    setTimeout(() => {
+      if (!mini.map || !mini.spec || mini.spec.missing) return;
+      mini.map.resize();
+      mini.map.jumpTo({ center: [mini.spec.lng, mini.spec.lat], zoom: 16 });
+    }, 40);
+  });
+  document.getElementById('btnCloseMini').addEventListener('click', collapseMiniMap);
 
   // ---------- map route selection and cards ----------
   let mapDay = '';
@@ -2373,6 +2499,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     sheet.hidden = false;
     sheet.scrollTop = 0;
     requestAnimationFrame(() => { sheet.classList.add('open'); backdrop.classList.add('open'); });
+    syncMiniMap(null);
     return document.getElementById('sheetBody');
   }
   function openMapItem(it, fromCluster) {
@@ -2451,6 +2578,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       renderDay();
       if (globe.sync) globe.sync();
     });
+    const stopPoint = s.anchor ? null : (hasCoords(s.lat, s.lng) ? { lat: s.lat, lng: s.lng } : null);
+    syncMiniMap(stopPoint ? { lat: stopPoint.lat, lng: stopPoint.lng, kind: 'route', label: String(s.n), done: done } : { missing: true });
   }
 
   // ---------- MapLibre dark navigation map ----------

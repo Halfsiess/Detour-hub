@@ -1,2 +1,2 @@
 # Detour-hub
-Interactive 3D Three.js globe and route-checklist hub for tracking Austin FSD &amp; Robotaxi edge cases, logging real-world test outcomes (handled, still fails, couldn't reproduce), and managing routes—zero APIs, privacy-first localStorage anchors, automated weekly via Grok Bot.
+Dark-mode MapLibre FSD & Robotaxi tracker for Texas with build-anchored scrubbing, heatmaps, cluster pins, version diffs, retest logs, auto-regression flags, live traffic, share links, & mini-map—zero backend, localStorage anchors, weekly Grok Bot updates.

@@ -60,7 +60,8 @@
   .sociallead { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; background: #7f1d1d; color: #fecaca; }
   .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
   .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .25s ease; max-height: 86vh; overflow-y: auto; overflow-x: hidden; max-width: 720px; margin: 0 auto; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 56px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .25s ease; max-height: 86vh; overflow-y: auto; overflow-x: hidden; max-width: 720px; margin: 0 auto; }
+  body.sheetopen { overflow: hidden; }
   .sheetgrid { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .sheetgrid #sheetBody { min-width: 0; width: 100%; }
   .minimapwrap { position: relative; width: 100%; height: 200px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #05080c; flex: 0 0 auto; }
@@ -81,9 +82,12 @@
     .minimapwrap { height: 280px; }
   }
   .sheet.open { transform: translateY(0); }
-  .grab { width: 42px; height: 5px; border-radius: 3px; background: #334155; margin: 2px auto 10px; }
-  .sheet h2 { margin: 0 0 6px; font-size: 18px; padding-right: 36px; }
-  .sheet .close { position: absolute; right: 12px; top: 12px; border: 0; background: var(--panel2); color: var(--text); width: 36px; height: 36px; border-radius: 50%; font-size: 18px; cursor: pointer; }
+  .grab { width: 42px; height: 5px; border-radius: 3px; background: #334155; margin: 2px auto 10px; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
+  .sheet h2 { margin: 0 0 6px; font-size: 18px; padding-right: 52px; }
+  .sheet .close { position: absolute; right: 10px; top: 8px; z-index: 5; border: 0; background: var(--panel2); color: var(--text); width: 44px; height: 44px; min-width: 44px; min-height: 44px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
+  .notebox textarea { width: 100%; min-height: 72px; resize: vertical; background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 10px; font: 14px/1.4 inherit; }
+  .closeafter { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; }
+  .closeafter input { width: 20px; height: 20px; }
   .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
   .kv { margin: 8px 0; }
   .kv .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
@@ -2361,7 +2365,45 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   const sheet = document.getElementById('sheet');
   const backdrop = document.getElementById('backdrop');
   let sheetId = null;
+  let sheetReturnFocus = null;
+  const CLOSE_AFTER_DONE_KEY = 'detour.closeAfterDone';
   const STATUS_LABEL = { untested: 'Untested', handled: 'Handled', still_fails: 'Still Fails' };
+  function noteStorageKey(id) { return 'detourNotes:' + id; }
+  function notesMarkup() {
+    return '<div class="kv notebox"><label class="k" for="destNotes">Destination Maneuver Notes / Feedback</label>' +
+      '<textarea id="destNotes" maxlength="500" placeholder="parking pull-over, curb/cone clearance, reroute behavior…"></textarea>' +
+      '<div class="muted small">Notes stay on this device.</div>' +
+      '<div class="muted small" id="notesSaved" hidden>Saved locally</div></div>';
+  }
+  function bindNotes(id) {
+    const area = document.getElementById('destNotes');
+    const saved = document.getElementById('notesSaved');
+    if (!area || !id) return;
+    area.value = store.get(noteStorageKey(id)) || '';
+    let timer = 0;
+    function save() {
+      clearTimeout(timer);
+      const value = area.value;
+      if (value) store.set(noteStorageKey(id), value);
+      else store.del(noteStorageKey(id));
+      if (saved) {
+        saved.hidden = false;
+        clearTimeout(saved._hide);
+        saved._hide = setTimeout(() => { saved.hidden = true; }, 1400);
+      }
+    }
+    area.addEventListener('input', () => {
+      clearTimeout(timer);
+      timer = setTimeout(save, 400);
+    });
+    area.addEventListener('blur', save);
+  }
+  function lockSheetScroll(on) {
+    document.body.classList.toggle('sheetopen', !!on);
+  }
+  function rememberSheetFocus() {
+    if (!sheet.classList.contains('open')) sheetReturnFocus = document.activeElement;
+  }
   function openSheet(f) {
     sheetId = f.id;
     sheet.dataset.closing = '';
@@ -2394,6 +2436,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         '</div>' +
         '<div class="muted small" id="statusDate" style="margin-top:5px">' + (statusDate(f) ? 'recorded ' + esc(statusDate(f)) : '') + '</div></div>' +
       '<div class="kv"><div class="k">source</div><a class="src small" target="_blank" rel="noopener noreferrer" href="' + esc(f.source_url) + '">' + esc(f.source_url) + '</a></div>' +
+      notesMarkup() +
       '<div class="actions">' +
         '<button class="btn" type="button" id="btnCopyLoc">Copy Coords/Address</button>' +
         '<button class="btn" type="button" id="btnSharePin">Share Pin</button>' +
@@ -2447,22 +2490,37 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     document.getElementById('btnCopyLoc').addEventListener('click', () => {
       copyWithFeedback(f.address + ' (' + coord + ')', 'copied address + coords');
     });
+    bindNotes(f.id);
+    rememberSheetFocus();
     sheet.hidden = false;
+    lockSheetScroll(true);
     requestAnimationFrame(() => { sheet.classList.add('open'); backdrop.classList.add('open'); });
     syncMiniMap(miniSpecForFailure(f));
   }
   let sheetCloseTimer = null;
   function closeSheet() {
+    if (sheet.hidden && !sheet.classList.contains('open')) return;
     collapseMiniMap();
     sheet.classList.remove('open'); backdrop.classList.remove('open');
     sheetId = null;
+    lockSheetScroll(false);
     clearTimeout(sheetCloseTimer);
     sheet.dataset.closing = '1';
     sheetCloseTimer = setTimeout(() => { if (sheet.dataset.closing === '1') sheet.hidden = true; }, 260);
+    const back = sheetReturnFocus;
+    sheetReturnFocus = null;
+    if (back && typeof back.focus === 'function' && document.contains(back)) {
+      try { back.focus(); } catch (e) {}
+    }
   }
   document.getElementById('sheetClose').addEventListener('click', closeSheet);
   backdrop.addEventListener('click', closeSheet);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    if (sheet.hidden && !sheet.classList.contains('open')) return;
+    e.preventDefault();
+    closeSheet();
+  });
 
   const mini = { map: null, marker: null, heading: null, spec: null };
   function miniSpecForFailure(f) {
@@ -2977,8 +3035,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     sheet.dataset.closing = '';
     clearTimeout(sheetCloseTimer);
     document.getElementById('sheetBody').innerHTML = html;
+    rememberSheetFocus();
     sheet.hidden = false;
     sheet.scrollTop = 0;
+    lockSheetScroll(true);
     requestAnimationFrame(() => { sheet.classList.add('open'); backdrop.classList.add('open'); });
     syncMiniMap(null);
     return document.getElementById('sheetBody');
@@ -3047,17 +3107,26 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       (s.case_id ? '<div class="kv small">' + esc(s.case_id) + ' · ' + esc(s.edge || s.note) + (realUrl(s.source_url) ? ' · <a class="src" target="_blank" rel="noopener noreferrer" href="' + esc(s.source_url) + '">failure report</a>' : '') + '</div>' : (s.note ? '<div class="kv small muted">' + esc(s.note) + '</div>' : '')) +
       '<div class="kv"><div class="k">location</div>' + place + '</div>' +
       '<div class="actions"><button class="btn" type="button" id="routeCardCopy">Copy</button>' + pin + '</div>' +
-      '<label class="done donebox"><input type="checkbox" id="routeCardDone"' + (done ? ' checked' : '') + '> Done</label></div>');
+      notesMarkup() +
+      '<label class="done donebox"><input type="checkbox" id="routeCardDone"' + (done ? ' checked' : '') + '> Done</label>' +
+      '<label class="closeafter"><input type="checkbox" id="closeAfterDone"' + (store.get(CLOSE_AFTER_DONE_KEY) === '1' ? ' checked' : '') + '> Close after Done</label></div>');
     body.querySelector('#routeCardCopy').addEventListener('click', () => copyStop(s));
     const missing = body.querySelector('#routeCardMissing');
     if (missing) missing.addEventListener('click', () => { closeSheet(); showTab('route'); promptAnchors(); });
     const back = body.querySelector('#routeCardBack');
     if (back) back.addEventListener('click', () => openClusterPicker(fromCluster));
+    bindNotes('stop:' + day.date + ':' + s.n);
+    const closeAfter = body.querySelector('#closeAfterDone');
+    if (closeAfter) closeAfter.addEventListener('change', () => {
+      if (closeAfter.checked) store.set(CLOSE_AFTER_DONE_KEY, '1');
+      else store.del(CLOSE_AFTER_DONE_KEY);
+    });
     body.querySelector('#routeCardDone').addEventListener('change', ev => {
       if (ev.target.checked) store.set(DONE_KEY(day.date, s.n), '1');
       else store.del(DONE_KEY(day.date, s.n));
       renderDay();
       if (mapView.sync) mapView.sync();
+      if (ev.target.checked && store.get(CLOSE_AFTER_DONE_KEY) === '1') closeSheet();
     });
     const stopPoint = s.anchor ? null : (hasCoords(s.lat, s.lng) ? { lat: s.lat, lng: s.lng } : null);
     syncMiniMap(stopPoint ? { lat: stopPoint.lat, lng: stopPoint.lng, kind: 'route', label: String(s.n), done: done } : { missing: true });
@@ -4183,6 +4252,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       }
     });
     delete out['detour.traffic.tomtom'];
+    Object.keys(out).forEach(k => { if (k.indexOf('detourNotes:') === 0) delete out[k]; });
     return out;
   }
   function makeBackup() {

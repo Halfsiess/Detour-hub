@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b0f14">
-<title>detour hub · austin fsd failures</title>
+<meta name="description" content="Dark-mode MapLibre FSD &amp; Robotaxi tracker for Texas with build-anchored scrubbing, heatmaps, cluster pins, version diffs, retest logs, auto-regression flags, live traffic, share links, &amp; mini-map—zero backend, localStorage anchors, weekly Grok Bot updates.">
+<title>detour hub · texas fsd failures</title>
 <style>
   :root {
     --bg: #0b0f14; --panel: #121821; --panel2: #18202b; --line: #243040;
@@ -20,6 +21,7 @@
   .brand { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
   .brand h1 { font-size: 17px; margin: 0; letter-spacing: .2px; }
   .brand small { color: var(--muted); font-size: 12px; }
+  .appsub { margin: 0 0 8px; color: var(--muted); font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--panel); padding: 4px; border-radius: 12px; }
   .tabs button { border: 0; background: transparent; color: var(--muted); padding: 10px 6px; border-radius: 9px; font-weight: 600; cursor: pointer; }
   .tabs button[aria-selected="true"] { background: var(--panel2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
@@ -31,7 +33,7 @@
   .chip[aria-pressed="true"] { background: #e6edf3; color: #0b0f14; border-color: #e6edf3; font-weight: 600; }
   .chip .n { opacity: .7; margin-left: 4px; font-variant-numeric: tabular-nums; }
   .mapwrap { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); background: #05080c; height: min(62vh, 560px); min-height: 320px; }
-  #globe { display: block; width: 100%; height: 100%; }
+  #map { display: block; width: 100%; height: 100%; }
   .mapbtns { position: absolute; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 8px; }
   .mapbtns button { border: 1px solid var(--line); background: rgba(18,24,33,.88); color: var(--text); border-radius: 10px; padding: 9px 12px; cursor: pointer; min-height: 40px; }
   .maphint { position: absolute; left: 10px; bottom: 8px; color: var(--muted); font-size: 11px; background: rgba(5,8,12,.6); padding: 3px 7px; border-radius: 8px; pointer-events: none; }
@@ -213,7 +215,7 @@
   .hudnotice[hidden] { display: none; }
   .trafficnote { color: #a5f3fc; }
   .mapwrap { box-shadow: inset 0 0 0 1px rgba(56,189,248,.28), 0 0 24px rgba(14,116,144,.18); }
-  #globe, #globe.maplibregl-map { display: block; width: 100%; height: 100%; }
+  #map, #map.maplibregl-map { display: block; width: 100%; height: 100%; }
   .mapmarker { width: 44px; height: 44px; min-width: 44px; min-height: 44px; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; padding: 0; cursor: pointer; }
   .mapmarker span { width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font: 800 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 0 0 2px rgba(11,15,20,.85); }
   .mapmarker.fail span { width: 16px; height: 16px; background: #ef4444; box-shadow: 0 0 10px rgba(239,68,68,.9), 0 0 0 2px #7f1d1d; }
@@ -258,6 +260,7 @@
 <body>
 <header>
   <div class="brand"><h1>detour hub</h1><small id="scanInfo"></small></div>
+  <p class="appsub" id="appSubtitle">Dark-mode MapLibre FSD &amp; Robotaxi tracker for Texas with build-anchored scrubbing, heatmaps, cluster pins, version diffs, retest logs, auto-regression flags, live traffic, share links, &amp; mini-map—zero backend, localStorage anchors, weekly Grok Bot updates.</p>
   <div class="maptools" style="margin-bottom:8px">
     <button class="chip" type="button" id="btnShareSnapshot">Share Snapshot</button>
   </div>
@@ -307,7 +310,7 @@
     <div class="chips mapdays" id="mapDays" role="group" aria-label="show route day on map"></div>
     <div class="chips" id="chips" role="group" aria-label="filters"></div>
     <div class="mapwrap" id="mapwrap">
-      <div id="globe" role="application" aria-label="dark navigation map"></div>
+      <div id="map" role="application" aria-label="dark navigation map"></div>
       <div class="mapbtns">
         <button id="btnResetView" type="button">Reset View</button>
       </div>
@@ -324,7 +327,7 @@
         </div>
         <div class="notchrow" id="notchRow" role="group" aria-label="FSD release notches"></div>
       </div>
-      <div class="fallback" id="globeFallback" hidden>map couldn't load (needs internet for MapLibre, or WebGL). The pin list below still works.</div>
+      <div class="fallback" id="mapFallback" hidden>map couldn't load (needs internet for MapLibre, or WebGL). The pin list below still works.</div>
     </div>
     <div class="maplegend" id="mapLegend"></div>
     <div class="pinlist" id="pinlist" aria-label="visible failures"></div>
@@ -1997,7 +2000,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     tabBtnMap.setAttribute('aria-selected', String(map));
     tabBtnRoute.setAttribute('aria-selected', String(!map));
     store.set('detour.tab', which);
-    if (map && globe.ready) { globe.resize(); if (globe.sync) globe.sync(); }
+    if (map && mapView.ready) { mapView.resize(); if (mapView.sync) mapView.sync(); }
     if (!map && typeof updateStickyOffsets === 'function') updateStickyOffsets();
   }
   tabBtnMap.addEventListener('click', () => showTab('map'));
@@ -2135,7 +2138,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function applyTimeline() {
     syncTimelineUi();
     renderPinList();
-    if (globe.applyFilter) globe.applyFilter();
+    if (mapView.applyFilter) mapView.applyFilter();
   }
   function stopPlay() {
     if (playTimer) { clearInterval(playTimer); playTimer = null; }
@@ -2204,7 +2207,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.type = 'button'; b.className = 'chip'; b.dataset.filter = k;
       b.setAttribute('aria-pressed', String(filter === k));
       b.innerHTML = esc(label) + '<span class="n">' + n + '</span>';
-      b.addEventListener('click', () => { filter = k; renderChips(); renderPinList(); updateCountPill(); globe.applyFilter(); });
+      b.addEventListener('click', () => { filter = k; renderChips(); renderPinList(); updateCountPill(); mapView.applyFilter(); });
       box.appendChild(b);
     });
   }
@@ -2299,7 +2302,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         const idx = all.findIndex(e => e.det_id === target.det_id && e.date === target.date && e.version === target.version && e.result === target.result && (e.notes || '') === (target.notes || ''));
         if (idx >= 0) { all.splice(idx, 1); writeRetests(all); }
         openSheet(f);
-        renderChips(); renderPinList(); globe.applyFilter(); renderCompare(); renderStats();
+        renderChips(); renderPinList(); mapView.applyFilter(); renderCompare(); renderStats();
       }));
     }
     paintHistory();
@@ -2321,7 +2324,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const notes = (document.getElementById('retestNotes') || {}).value || '';
       recordRetest(f.id, build, v, notes, date);
       openSheet(f);
-      renderChips(); renderPinList(); updateCountPill(); globe.applyFilter();
+      renderChips(); renderPinList(); updateCountPill(); mapView.applyFilter();
       if (typeof renderCompare === 'function') renderCompare();
       if (typeof renderStats === 'function') renderStats();
       toast('saved: ' + (v === 'could_not_reproduce' ? 'Could Not Reproduce' : (STATUS_LABEL[v] || v)) + ' · ' + build);
@@ -2374,6 +2377,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
       center: [-97.7431, 30.2672],
       zoom: 16,
+      minZoom: 5,
+      maxBounds: [[-107.0, 25.5], [-93.0, 36.8]],
       pitch: 0,
       attributionControl: false
     });
@@ -2424,7 +2429,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const map = ensureMiniMap();
     if (!map) return;
     const apply = () => {
-      map.jumpTo({ center: [spec.lng, spec.lat], zoom: 16, pitch: 0, bearing: 0 });
+      map.jumpTo({ center: [Math.min(-93, Math.max(-107, spec.lng)), Math.min(36.8, Math.max(25.5, spec.lat))], zoom: 16, pitch: 0, bearing: 0 });
       placeMiniMarker(spec);
       map.resize();
     };
@@ -2461,7 +2466,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.addEventListener('click', () => {
         mapDay = o.date;
         renderMapDays();
-        if (globe.sync) globe.sync(true);
+        if (mapView.sync) mapView.sync(true);
       });
       bar.appendChild(b);
     });
@@ -2576,17 +2581,17 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (ev.target.checked) store.set(DONE_KEY(day.date, s.n), '1');
       else store.del(DONE_KEY(day.date, s.n));
       renderDay();
-      if (globe.sync) globe.sync();
+      if (mapView.sync) mapView.sync();
     });
     const stopPoint = s.anchor ? null : (hasCoords(s.lat, s.lng) ? { lat: s.lat, lng: s.lng } : null);
     syncMiniMap(stopPoint ? { lat: stopPoint.lat, lng: stopPoint.lng, kind: 'route', label: String(s.n), done: done } : { missing: true });
   }
 
   // ---------- MapLibre dark navigation map ----------
-  const globe = { ready: false, applyFilter() {}, resize() {} };
-  function initGlobe() {
-    const container = document.getElementById('globe');
-    const fallback = document.getElementById('globeFallback');
+  const mapView = { ready: false, applyFilter() {}, resize() {} };
+  function initMap() {
+    const container = document.getElementById('map');
+    const fallback = document.getElementById('mapFallback');
     const hudNotice = document.getElementById('hudNotice');
     if (!window.maplibregl) { fallback.hidden = false; return; }
 
@@ -2601,8 +2606,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       map = new maplibregl.Map({
         container: container,
         style: 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json',
-        center: [-97.7431, 30.2672],
-        zoom: 10.4,
+        center: [-99.9018, 31.9686],
+        zoom: 5.5,
+        minZoom: 5,
+        maxBounds: [[-107.0, 25.5], [-93.0, 36.8]],
         pitch: 45,
         bearing: -18,
         maxPitch: 60,
@@ -3052,42 +3059,49 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       }
     }
 
+    function clampLngLat(lng, lat) {
+      const x = Math.min(-93.0, Math.max(-107.0, Number(lng)));
+      const y = Math.min(36.8, Math.max(25.5, Number(lat)));
+      return [x, y];
+    }
     function resetView() {
       const day = mapSelectedDay();
       const pts = [];
+      PINNABLE.filter(mapPasses).forEach(f => { if (hasCoords(f.lat, f.lng)) pts.push({ lat: f.lat, lng: f.lng }); });
       if (day) {
         day.legs.forEach(leg => leg.stops.forEach(s => {
           const p = plotPoint(s);
           if (p) pts.push(p);
         }));
-      } else {
-        PINNABLE.filter(mapPasses).forEach(f => { if (hasCoords(f.lat, f.lng)) pts.push({ lat: f.lat, lng: f.lng }); });
       }
       if (pts.length) {
         const b = new maplibregl.LngLatBounds();
-        pts.forEach(p => b.extend([p.lng, p.lat]));
-        map.fitBounds(b, { padding: 56, pitch: 45, bearing: -18, duration: 700, maxZoom: 13.2 });
+        pts.forEach(p => {
+          const c = clampLngLat(p.lng, p.lat);
+          b.extend(c);
+        });
+        map.fitBounds(b, { padding: 56, pitch: 45, bearing: -18, duration: 700, maxZoom: 12 });
       } else {
-        map.easeTo({ center: [-97.7431, 30.2672], zoom: 10.4, pitch: 45, bearing: -18, duration: 700 });
+        map.easeTo({ center: [-99.9018, 31.9686], zoom: 5.5, pitch: 45, bearing: -18, duration: 700 });
       }
     }
 
-    globe.sync = function () {
+    mapView.sync = function () {
       if (!map || !map.isStyleLoaded()) return;
       ensureRouteLayers();
       syncRouteMarkers();
       syncFailureMarkers();
     };
-    globe.applyFilter = function () {
+    mapView.applyFilter = function () {
       syncFailureMarkers();
-      if (globe.sync) globe.sync();
+      if (mapView.sync) mapView.sync();
     };
-    globe.resize = function () { if (map) map.resize(); };
-    globe.focusFailure = function (id) {
+    mapView.resize = function () { if (map) map.resize(); };
+    mapView.focusFailure = function (id) {
       const f = FAILURES_DATA.find(x => x.id === id);
       if (!f) return;
       if (hasCoords(f.lat, f.lng) && isPinnable(f)) {
-        map.flyTo({ center: [f.lng, f.lat], zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
+        map.flyTo({ center: clampLngLat(f.lng, f.lat), zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
         map.once('moveend', () => {
           const stacked = filteredFailures().filter(x => Math.abs(x.lng - f.lng) < 1e-7 && Math.abs(x.lat - f.lat) < 1e-7);
           if (stacked.length > 1) spiderfy([f.lng, f.lat], stacked.map(x => ({ properties: { id: x.id }, geometry: { coordinates: [x.lng, x.lat] } })));
@@ -3097,7 +3111,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         openSheet(f);
       }
     };
-    globe.focusStop = function (dayDate, n) {
+    mapView.focusStop = function (dayDate, n) {
       const day = ROUTE_LEGS.find(d => d.date === dayDate);
       if (!day) return;
       let stop = null;
@@ -3108,11 +3122,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!p) return;
       mapDay = day.date;
       renderMapDays();
-      globe.sync();
-      map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
+      mapView.sync();
+      map.flyTo({ center: clampLngLat(p.lng, p.lat), zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
       openRouteCard({ kind: 'route', day: day, leg: legHit, s: stop, lat: p.lat, lng: p.lng });
     };
-    globe.reloadTraffic = function () {
+    mapView.reloadTraffic = function () {
       if (!trafficOn) return;
       const key = trafficKey();
       if (!key) { setTraffic(false); return; }
@@ -3123,10 +3137,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     map.on('load', () => {
       ensureFailureLayers();
       ensureRouteLayers();
-      globe.sync();
-      globe.ready = true;
+      mapView.sync();
+      mapView.ready = true;
       resetView();
-      window.__detourGlobe = {
+      window.__detourMap = {
         kind: 'maplibre',
         pitch: () => map.getPitch(),
         styleLoaded: () => map.isStyleLoaded(),
@@ -3137,7 +3151,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           const f = FAILURES_DATA.find(x => x.id === id);
           if (!f) return;
           if (hasCoords(f.lat, f.lng) && isPinnable(f)) {
-            map.flyTo({ center: [f.lng, f.lat], zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
+            map.flyTo({ center: clampLngLat(f.lng, f.lat), zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
             map.once('moveend', () => {
               const stacked = filteredFailures().filter(x => Math.abs(x.lng - f.lng) < 1e-7 && Math.abs(x.lat - f.lat) < 1e-7);
               if (stacked.length > 1) spiderfy([f.lng, f.lat], stacked.map(x => ({ properties: { id: x.id }, geometry: { coordinates: [x.lng, x.lat] } })));
@@ -3157,8 +3171,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           if (!p) return;
           mapDay = day.date;
           renderMapDays();
-          globe.sync();
-          map.flyTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
+          mapView.sync();
+          map.flyTo({ center: clampLngLat(p.lng, p.lat), zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
           openRouteCard({ kind: 'route', day: day, leg: day.legs.find(leg => leg.stops.indexOf(stop) >= 0), s: stop, lat: p.lat, lng: p.lng });
         },
         traffic: () => ({
@@ -3226,7 +3240,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           return out;
         },
         route: () => {
-          globe.sync();
+          mapView.sync();
           const data = routeGeoJSON();
           return {
             day: mapDay,
@@ -3281,7 +3295,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       setHeatmapVisible(heatmapOn);
     });
     document.getElementById('btnResetView').addEventListener('click', resetView);
-    window.addEventListener('resize', globe.resize);
+    window.addEventListener('resize', mapView.resize);
     map.on('error', ev => {
       if (ev && ev.error && /traffic|tomtom|ajax/i.test(String(ev.error.message || ev.error))) {
         showHud('traffic unavailable — check the key or connection');
@@ -3513,11 +3527,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       box.appendChild(card);
     });
     renderNext();
-    if (globe.sync) globe.sync();
+    if (mapView.sync) mapView.sync();
   }
   function updateProgress(day) {
     renderNext();
-    if (globe.sync) globe.sync();
+    if (mapView.sync) mapView.sync();
     const all = day.legs.reduce((a, l) => a.concat(l.stops), []);
     const doneN = all.filter(s => store.get(DONE_KEY(day.date, s.n)) === '1').length;
     const head = document.getElementById('dayhead');
@@ -3564,11 +3578,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const v = document.getElementById('anchor' + a).value.trim();
       if (v) store.set(anchorKey(a), v); else store.del(anchorKey(a));
     });
-    refreshAnchorState(); renderDay(); if (globe.sync) globe.sync(true); toast('anchors saved on this device');
+    refreshAnchorState(); renderDay(); if (mapView.sync) mapView.sync(true); toast('anchors saved on this device');
   });
   document.getElementById('anchorClear').addEventListener('click', () => {
     ANCHORS.forEach(a => { store.del(anchorKey(a)); document.getElementById('anchor' + a).value = ''; });
-    refreshAnchorState(); renderDay(); if (globe.sync) globe.sync(true); toast('anchors cleared');
+    refreshAnchorState(); renderDay(); if (mapView.sync) mapView.sync(true); toast('anchors cleared');
   });
   const TRAFFIC_KEY = 'detour.traffic.tomtom';
   function refreshTrafficKeyField() {
@@ -3580,7 +3594,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (v) store.set(TRAFFIC_KEY, v); else store.del(TRAFFIC_KEY);
     refreshTrafficKeyField();
     toast(v ? 'traffic key saved on this device' : 'traffic key cleared');
-    if (globe.reloadTraffic) globe.reloadTraffic();
+    if (mapView.reloadTraffic) mapView.reloadTraffic();
   });
   document.getElementById('trafficClear').addEventListener('click', () => {
     store.del(TRAFFIC_KEY);
@@ -3751,7 +3765,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       closeSheet();
       ANCHORS.forEach(a => { document.getElementById('anchor' + a).value = anchorValue(a); });
       refreshAnchorState();
-      renderChips(); renderPinList(); renderReview(); globe.applyFilter();
+      renderChips(); renderPinList(); renderReview(); mapView.applyFilter();
       renderCompare(); renderStats();
       renderDaybar(); renderDay();
       if (data['detour.tab']) store.set('detour.tab', data['detour.tab']);
@@ -3821,7 +3835,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         b.className = 'chip';
         b.setAttribute('aria-pressed', String(compareFilter === pair[0]));
         b.textContent = pair[1];
-        b.addEventListener('click', () => { compareFilter = pair[0]; renderCompare(); renderPinList(); globe.applyFilter(); });
+        b.addEventListener('click', () => { compareFilter = pair[0]; renderCompare(); renderPinList(); mapView.applyFilter(); });
         pills.appendChild(b);
       });
     }
@@ -3859,7 +3873,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const b = document.createElement('button');
       b.type = 'button';
       b.textContent = 'longest-standing unresolved pin: ' + unresolved.id + ' · ' + daysOpen(unresolved.date) + ' days open';
-      b.addEventListener('click', () => { if (globe.focusFailure) globe.focusFailure(unresolved.id); else openSheet(unresolved); });
+      b.addEventListener('click', () => { if (mapView.focusFailure) mapView.focusFailure(unresolved.id); else openSheet(unresolved); });
       openEl.appendChild(b);
     }
     const regN = FAILURES_DATA.filter(f => isRegression(f.id)).length;
@@ -3871,7 +3885,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       rb.textContent = 'Regressions: ' + regN;
       rb.addEventListener('click', () => {
         filter = 'regressions';
-        renderChips(); renderPinList(); updateCountPill(); globe.applyFilter();
+        renderChips(); renderPinList(); updateCountPill(); mapView.applyFilter();
       });
       regEl.appendChild(rb);
     }
@@ -3908,14 +3922,14 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         b.innerHTML = '<span class="typebadge ' + esc(hit.f.type) + '">failure</span><span>' + esc(hit.f.id) + ' · ' + esc(hit.f.title) + '</span>';
         b.addEventListener('click', () => {
           drop.hidden = true;
-          if (globe.focusFailure) globe.focusFailure(hit.f.id);
+          if (mapView.focusFailure) mapView.focusFailure(hit.f.id);
           else openSheet(hit.f);
         });
       } else {
         b.innerHTML = '<span class="typebadge">route stop</span><span>' + esc(hit.s.label) + ' · ' + esc(hit.day.label) + '</span>';
         b.addEventListener('click', () => {
           drop.hidden = true;
-          if (globe.focusStop) globe.focusStop(hit.day.date, hit.s.n);
+          if (mapView.focusStop) mapView.focusStop(hit.day.date, hit.s.n);
         });
       }
       drop.appendChild(b);
@@ -3932,12 +3946,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!compareOn) compareFilter = 'all';
       renderCompare();
       renderPinList();
-      globe.applyFilter();
+      mapView.applyFilter();
     });
     const selA = document.getElementById('compareA');
     const selB = document.getElementById('compareB');
-    if (selA) selA.addEventListener('change', () => { compareBuildA = selA.value; renderCompare(); renderPinList(); globe.applyFilter(); });
-    if (selB) selB.addEventListener('change', () => { compareBuildB = selB.value; renderCompare(); renderPinList(); globe.applyFilter(); });
+    if (selA) selA.addEventListener('change', () => { compareBuildA = selA.value; renderCompare(); renderPinList(); mapView.applyFilter(); });
+    if (selB) selB.addEventListener('change', () => { compareBuildB = selB.value; renderCompare(); renderPinList(); mapView.applyFilter(); });
     if (statsBtn) statsBtn.addEventListener('click', () => {
       statsBtn.setAttribute('aria-pressed', String(statsBtn.getAttribute('aria-pressed') !== 'true'));
       renderStats();
@@ -4030,8 +4044,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (bar) bar.hidden = false;
     renderChips(); renderPinList(); renderMapDays(); updateCountPill();
     renderCompare(); renderStats();
-    if (globe.applyFilter) globe.applyFilter();
-    if (payload.heatmap && globe.applyFilter) {
+    if (mapView.applyFilter) mapView.applyFilter();
+    if (payload.heatmap && mapView.applyFilter) {
       const heat = document.getElementById('btnHeatmap');
       if (heat && heat.getAttribute('aria-pressed') !== 'true') heat.click();
     }
@@ -4042,7 +4056,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (bar) bar.hidden = true;
     filter = 'all';
     renderChips(); renderPinList(); updateCountPill(); renderCompare(); renderStats();
-    if (globe.applyFilter) globe.applyFilter();
+    if (mapView.applyFilter) mapView.applyFilter();
     history.replaceState(null, '', location.pathname);
   }
   function importSnapshot(payload) {
@@ -4059,7 +4073,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     writeRetests(local);
     renderChips(); renderPinList(); renderCompare(); renderStats();
-    if (globe.applyFilter) globe.applyFilter();
+    if (mapView.applyFilter) mapView.applyFilter();
     toast('shared retests imported');
   }
   async function handleHash() {
@@ -4068,8 +4082,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const id = decodeURIComponent(hash.slice(5));
       const f = FAILURES_DATA.find(x => x.id === id);
       if (!f) { toast('unknown pin'); return; }
-      const go = () => { if (globe.focusFailure) globe.focusFailure(f.id); else openSheet(f); };
-      if (globe.ready) go(); else setTimeout(go, 800);
+      const go = () => { if (mapView.focusFailure) mapView.focusFailure(f.id); else openSheet(f); };
+      if (mapView.ready) go(); else setTimeout(go, 800);
       return;
     }
     if (hash.indexOf('#share=') === 0) {
@@ -4105,7 +4119,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   renderChips(); renderPinList(); renderReview(); renderMapDays();
   currentDay = pickDefaultDay();
   renderDaybar(); renderDay();
-  initGlobe();
+  initMap();
   initExtras();
   const savedTab = store.get('detour.tab');
   showTab(savedTab === 'route' ? 'route' : 'map');

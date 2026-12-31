@@ -53,6 +53,11 @@
   .typebadge { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; text-transform: capitalize; }
   .typebadge.customer { background: #1e3a5f; color: #bfdbfe; }
   .typebadge.robotaxi { background: #4a1d2b; color: #fecdd3; }
+  .tierbadge { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; }
+  .tierbadge.t1 { background: #164e63; color: #a5f3fc; }
+  .tierbadge.t2 { background: #3f3f46; color: #f4f4f5; }
+  .tierbadge.t3 { background: #713f12; color: #fde68a; }
+  .sociallead { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; background: #7f1d1d; color: #fecaca; }
   .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
   .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 10px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .25s ease; max-height: 86vh; overflow-y: auto; overflow-x: hidden; max-width: 720px; margin: 0 auto; }
@@ -314,6 +319,8 @@
     </div>
     <div class="statsbox" id="statsBox" hidden>
       <div class="statline" id="statTotal"></div>
+      <div class="statline" id="statCritical"></div>
+      <div class="statline" id="statSocial"></div>
       <div class="statline" id="statPass"></div>
       <div class="statline" id="statOpen"></div>
       <div class="statline" id="statRegress"></div>
@@ -329,6 +336,7 @@
   </div>
     <div class="chips mapdays" id="mapDays" role="group" aria-label="show route day on map"></div>
     <div class="chips" id="chips" role="group" aria-label="filters"></div>
+    <div class="chips" id="tierChips" role="group" aria-label="source tier filters"></div>
     <div class="mapwrap" id="mapwrap">
       <div id="map" role="application" aria-label="dark navigation map"></div>
       <div class="mapbtns">
@@ -425,6 +433,11 @@
 // Update FAILURES_DATA, ROUTE_LEGS, FSD_VERSIONS, and SCAN_INFO each Sunday, then regenerate index.html.
 const SCAN_INFO = {"last_scan": "2026-12-27", "routes": "tue dec 29 2026 - sat jan 2 2027"};
 
+// Source tiers for each pin:
+// T1 Official / Primary: police reports, NHTSA complaints, municipal crash or incident logs, and driver- or rider-posted first-party dashcam clips that clearly show the location.
+// T2 Secondary Media: outlet reporting (Electrek, TeslaNorth, Not a Tesla App, etc.) and documented release-note timelines.
+// T3 Social / Unverified: Reddit, public Facebook posts and groups, X leads, reposts, comment threads, and first-party clips that don't clearly show the location.
+// corroboratedBy may include police_report, nhtsa, municipal_log, or multi_source. safetyCritical marks a safety-critical failure.
 const FAILURES_DATA = [
  {
   "id": "DET-0001",
@@ -439,7 +452,10 @@ const FAILURES_DATA = [
   "repro_status": "untested",
   "failure_type": "looping / stuck in parking lot",
   "location_confidence": "confirmed",
-  "fsd_version": null
+  "fsd_version": null,
+  "sourceTier": "T1",
+  "corroboratedBy": [],
+  "safetyCritical": false
  },
  {
   "id": "DET-0002",
@@ -454,7 +470,10 @@ const FAILURES_DATA = [
   "repro_status": "untested",
   "failure_type": "wrong path into closed area / drove through bollards",
   "location_confidence": "approximate",
-  "fsd_version": null
+  "fsd_version": null,
+  "sourceTier": "T3",
+  "corroboratedBy": [],
+  "safetyCritical": true
  },
  {
   "id": "DET-0003",
@@ -471,7 +490,10 @@ const FAILURES_DATA = [
   "location_confidence": "confirmed",
   "fsd_version": null,
   "date_note": "incident 2026-08-12; NHTSA complaint 11763911 filed 2026-09-13",
-  "source_note": "readable copy of NHTSA complaint 11763911 (cases.json other_links)"
+  "source_note": "readable copy of NHTSA complaint 11763911 (cases.json other_links)",
+  "sourceTier": "T1",
+  "corroboratedBy": ["nhtsa"],
+  "safetyCritical": true
  },
  {
   "id": "DET-0004",
@@ -488,7 +510,10 @@ const FAILURES_DATA = [
   "location_confidence": "approximate",
   "fsd_version": null,
   "review_reason": "no coordinates: street reads as Brazos St, downtown Austin, but the block and cross street are not identified",
-  "clues": "mirrored blue wall sign reads 'Brazos S' (low stone-based wall by a curved driveway, parking-deck columns behind); tan stone building with rounded arches, stairs and a red accessibility ramp; ride ~10 PM; clip audio says the car was 'not in a turn lane or anything'"
+  "clues": "mirrored blue wall sign reads 'Brazos S' (low stone-based wall by a curved driveway, parking-deck columns behind); tan stone building with rounded arches, stairs and a red accessibility ramp; ride ~10 PM; clip audio says the car was 'not in a turn lane or anything'",
+  "sourceTier": "T3",
+  "corroboratedBy": [],
+  "safetyCritical": true
  },
  {
   "id": "DET-0005",
@@ -503,7 +528,10 @@ const FAILURES_DATA = [
   "repro_status": "untested",
   "failure_type": "looping / stuck in pickup lot",
   "location_confidence": "confirmed",
-  "fsd_version": null
+  "fsd_version": null,
+  "sourceTier": "T2",
+  "corroboratedBy": [],
+  "safetyCritical": false
  },
  {
   "id": "DET-0006",
@@ -520,7 +548,10 @@ const FAILURES_DATA = [
   "location_confidence": "unknown",
   "fsd_version": null,
   "review_reason": "station not identified: original TikTok poster says San Antonio, the X repost says Austin",
-  "clues": "Synergy canopy; across a multi-lane road with a raised grass median, a wooden privacy fence and a single-story house with a gray hip roof; no sign or address readable"
+  "clues": "Synergy canopy; across a multi-lane road with a raised grass median, a wooden privacy fence and a single-story house with a gray hip roof; no sign or address readable",
+  "sourceTier": "T3",
+  "corroboratedBy": [],
+  "safetyCritical": false
  },
  {
   "id": "DET-0007",
@@ -536,7 +567,10 @@ const FAILURES_DATA = [
   "failure_type": "wrong lane choice / intersection navigation",
   "location_confidence": "confirmed",
   "fsd_version": "15.1.2 (post says 15.1.3; author corrected to 15.1.2 in a reply)",
-  "heading": 0
+  "heading": 0,
+  "sourceTier": "T1",
+  "corroboratedBy": [],
+  "safetyCritical": true
  },
  {
   "id": "DET-0008",
@@ -551,7 +585,10 @@ const FAILURES_DATA = [
   "repro_status": "untested",
   "failure_type": "wrong-way / opposing lane (left-turn-only lane)",
   "location_confidence": "confirmed",
-  "fsd_version": null
+  "fsd_version": null,
+  "sourceTier": "T1",
+  "corroboratedBy": [],
+  "safetyCritical": true
  },
  {
   "id": "DET-0009",
@@ -567,7 +604,10 @@ const FAILURES_DATA = [
   "failure_type": "poor navigation / long detour",
   "location_confidence": "approximate",
   "fsd_version": null,
-  "date_note": "Electrek write-up 2026-09-14; Reddit post ~Sept 2026"
+  "date_note": "Electrek write-up 2026-09-14; Reddit post ~Sept 2026",
+  "sourceTier": "T2",
+  "corroboratedBy": ["multi_source"],
+  "safetyCritical": false
  }
 ];
 
@@ -2095,8 +2135,33 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (timelineMode === 'isolated') return b.id === sel.version;
     return buildRank(b.id) <= buildRank(sel.version);
   }
+  const TIER_FILTERS = [['T1', 'T1 Official'], ['T2', 'T2 Media'], ['T3', 'T3 Social']];
+  const tierOn = { T1: true, T2: true, T3: true };
+  function tierOf(f) {
+    const tier = f && f.sourceTier;
+    return tier === 'T1' || tier === 'T2' || tier === 'T3' ? tier : 'T3';
+  }
+  function corroborated(f) {
+    return Array.isArray(f && f.corroboratedBy) ? f.corroboratedBy : [];
+  }
+  function isUnverifiedSocialLead(f) {
+    return !!(f && f.safetyCritical && tierOf(f) === 'T3' && corroborated(f).length === 0);
+  }
+  function isConfirmedCritical(f) {
+    if (!f || !f.safetyCritical) return false;
+    const tier = tierOf(f);
+    return tier === 'T1' || tier === 'T2' || corroborated(f).length > 0;
+  }
+  function tierBadgeLabel(f) {
+    const tier = tierOf(f);
+    if (tier === 'T3' && corroborated(f).length === 0) return 'T3 Unverified';
+    return tier;
+  }
+  function tierPasses(f) {
+    return !!tierOn[tierOf(f)];
+  }
   function mapPasses(f) {
-    if (!(passes(f) && inTimeline(f))) return false;
+    if (!(passes(f) && inTimeline(f) && tierPasses(f))) return false;
     if (compareOn && compareFilter !== 'all' && compareState(f, compareBuildA, compareBuildB) !== compareFilter) return false;
     return true;
   }
@@ -2231,6 +2296,29 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.addEventListener('click', () => { filter = k; renderChips(); renderPinList(); updateCountPill(); mapView.applyFilter(); });
       box.appendChild(b);
     });
+    renderTierChips();
+  }
+  function renderTierChips() {
+    const box = document.getElementById('tierChips');
+    if (!box) return;
+    box.innerHTML = '';
+    TIER_FILTERS.forEach(([k, label]) => {
+      const n = PINNABLE.filter(f => tierOf(f) === k).length;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.dataset.tier = k;
+      b.setAttribute('aria-pressed', String(!!tierOn[k]));
+      b.innerHTML = esc(label) + '<span class="n">' + n + '</span>';
+      b.addEventListener('click', () => {
+        tierOn[k] = !tierOn[k];
+        renderTierChips();
+        renderPinList();
+        updateCountPill();
+        mapView.applyFilter();
+      });
+      box.appendChild(b);
+    });
   }
   function renderPinList() {
     const box = document.getElementById('pinlist');
@@ -2286,7 +2374,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       '<span class="typebadge ' + esc(f.type) + '">' + esc(f.type) + '</span>' +
       (f.location_confidence ? '<span class="muted small">location: ' + esc(f.location_confidence) + '</span>' : '') +
       (f.fsd_version ? '<span class="muted small">FSD ' + esc(f.fsd_version) + '</span>' : '') +
-      (isRegression(f.id) ? '<span class="regbadge">Regression</span>' : '') + '</div>' +
+      (isRegression(f.id) ? '<span class="regbadge">Regression</span>' : '') +
+      '<span class="tierbadge ' + tierOf(f).toLowerCase() + '">' + esc(tierBadgeLabel(f)) + '</span>' +
+      (isUnverifiedSocialLead(f) ? '<span class="sociallead">Unverified / Social Lead</span>' : '') + '</div>' +
       '<div class="kv"><div class="k">build</div><div class="small">' + esc(buildOf(f).version) + (buildOf(f).inferred ? ' · inferred from post date' : ' · stated in source') + '</div></div>' +
       '<div class="kv"><div class="k">summary</div><div>' + esc(f.summary) + '</div></div>' +
       '<div class="kv"><div class="k">location</div><div class="small">' + esc(f.address) + '</div><div class="coords muted small">' + esc(coord) + '</div></div>' +
@@ -2352,7 +2442,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     document.getElementById('btnSharePin').addEventListener('click', () => {
       const link = location.origin + location.pathname + '#pin=' + encodeURIComponent(f.id);
-      copyWithFeedback(link, 'pin link copied');
+      copyWithFeedback(link, 'pin link copied · ' + tierBadgeLabel(f));
     });
     document.getElementById('btnCopyLoc').addEventListener('click', () => {
       copyWithFeedback(f.address + ' (' + coord + ')', 'copied address + coords');
@@ -4287,6 +4377,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (box) box.hidden = !open;
     if (!open) return;
     document.getElementById('statTotal').textContent = FAILURES_DATA.length + ' failures tracked · ' + PINNABLE.length + ' mapped · ' + REVIEW.length + ' needs review';
+    const confirmed = FAILURES_DATA.filter(isConfirmedCritical);
+    const social = FAILURES_DATA.filter(isUnverifiedSocialLead);
+    const critEl = document.getElementById('statCritical');
+    const socialEl = document.getElementById('statSocial');
+    if (critEl) critEl.textContent = 'Confirmed critical: ' + confirmed.length;
+    if (socialEl) socialEl.textContent = 'Unverified social leads: ' + social.length;
     let handled = 0, failed = 0;
     FAILURES_DATA.forEach(f => {
       const latest = latestAnyRetest(f.id);
@@ -4329,7 +4425,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (!q) return [];
     const hits = [];
     FAILURES_DATA.forEach(f => {
-      const blob = [f.id, f.failure_type, f.title, f.summary, f.address, f.type].join(' ').toLowerCase();
+      if (!tierPasses(f)) return;
+      const blob = [f.id, f.failure_type, f.title, f.summary, f.address, f.type, tierOf(f)].join(' ').toLowerCase();
       if (blob.indexOf(q) >= 0) hits.push({ kind: 'failure', f: f });
     });
     ROUTE_LEGS.forEach(day => {
@@ -4441,6 +4538,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       compareB: compareBuildB,
       compareFilter: compareFilter,
       ids: PINNABLE.filter(mapPasses).map(f => f.id),
+      tiers: FAILURES_DATA.reduce((out, f) => { out[f.id] = tierOf(f); return out; }, {}),
+      tierOn: { T1: !!tierOn.T1, T2: !!tierOn.T2, T3: !!tierOn.T3 },
       retests: readRetests().map(e => ({ det_id: e.det_id, date: e.date, version: e.version, result: e.result, notes: e.notes || '' }))
     };
   }
@@ -4474,6 +4573,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (payload.compareA) compareBuildA = payload.compareA;
     if (payload.compareB) compareBuildB = payload.compareB;
     if (payload.compareFilter) compareFilter = payload.compareFilter;
+    if (payload.tierOn && typeof payload.tierOn === 'object') {
+      ['T1', 'T2', 'T3'].forEach(k => { if (typeof payload.tierOn[k] === 'boolean') tierOn[k] = payload.tierOn[k]; });
+    }
     const bar = document.getElementById('snapshotBar');
     if (bar) bar.hidden = false;
     renderChips(); renderPinList(); renderMapDays(); updateCountPill();
@@ -4489,6 +4591,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const bar = document.getElementById('snapshotBar');
     if (bar) bar.hidden = true;
     filter = 'all';
+    tierOn.T1 = true; tierOn.T2 = true; tierOn.T3 = true;
     renderChips(); renderPinList(); updateCountPill(); renderCompare(); renderStats();
     if (mapView.applyFilter) mapView.applyFilter();
     history.replaceState(null, '', location.pathname);

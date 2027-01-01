@@ -2359,8 +2359,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function updateCountPill() {
     const pill = document.getElementById('countPill');
     if (!pill) return;
-    const total = PINNABLE.filter(passes).length;
-    const shown = PINNABLE.filter(mapPasses).length;
+    const visible = getVisiblePins();
+    const total = visible.failures.length;
+    const shown = visible.failures.length;
     let text = 'Showing ' + shown + ' / ' + total + ' failures';
     if (allDates) text += ' · all dates';
     else text += ' · ' + selectedNotch().version + (timelineMode === 'isolated' ? ' only' : ' cumulative');
@@ -2475,14 +2476,14 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         if (!b) return;
         b.setAttribute('aria-pressed', String(filter === k));
         const n = b.querySelector('.n');
-        if (n) n.textContent = String(PINNABLE.filter(f => matches(f, k)).length);
+        if (n) n.textContent = String(getVisiblePins().failures.filter(f => matches(f, k)).length);
       });
       renderTierChips();
       return;
     }
     box.innerHTML = '';
     FILTERS.forEach(([k, label]) => {
-      const n = PINNABLE.filter(f => matches(f, k)).length;
+      const n = getVisiblePins().failures.filter(f => matches(f, k)).length;
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'chip'; b.dataset.filter = k;
       b.setAttribute('aria-pressed', String(filter === k));
@@ -2501,13 +2502,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         if (!b) return;
         b.setAttribute('aria-pressed', String(!!tierOn[k]));
         const n = b.querySelector('.n');
-        if (n) n.textContent = String(PINNABLE.filter(f => tierOf(f) === k).length);
+        if (n) n.textContent = String(getVisiblePins().failures.filter(f => tierOf(f) === k).length);
       });
       return;
     }
     box.innerHTML = '';
     TIER_FILTERS.forEach(([k, label]) => {
-      const n = PINNABLE.filter(f => tierOf(f) === k).length;
+      const n = getVisiblePins().failures.filter(f => tierOf(f) === k).length;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'chip';
@@ -2527,7 +2528,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function renderPinList() {
     const box = document.getElementById('pinlist');
     box.innerHTML = '';
-    PINNABLE.filter(mapPasses).forEach(f => {
+    getVisiblePins().failures.forEach(f => {
       const b = document.createElement('button');
       b.type = 'button';
       b.innerHTML = '<span class="dot"></span>' + esc(f.id) + ' · ' + esc(f.title) + (isRegression(f.id) ? ' <span class="regbadge">Regression</span>' : '');
@@ -3437,8 +3438,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       }, texasLayerBefore(map, false));
     }
   }
-  function personalPinGeoJSON() {
-    const pins = typeof readCustomPins === 'function' ? readCustomPins() : [];
+  function personalPinGeoJSON(visible) {
+    const pins = visible && visible.replacements ? visible.replacements : [];
     return {
       type: 'FeatureCollection',
       features: pins.filter(p => inTexasBox(p.lat, p.lng)).map(p => ({
@@ -3448,21 +3449,21 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       }))
     };
   }
-  function ensurePersonalPinLayers(map) {
+  function ensurePersonalPinLayers(map, visible) {
     if (!map || map._detourDead) return;
     if (!map.isStyleLoaded()) {
       if (!map._personalPinWait) {
         map._personalPinWait = true;
         const resume = () => {
           map._personalPinWait = false;
-          ensurePersonalPinLayers(map);
+          ensurePersonalPinLayers(map, typeof getVisiblePins === 'function' ? getVisiblePins() : null);
         };
         map.once('idle', resume);
         map.once('styledata', resume);
       }
       return;
     }
-    const data = personalPinGeoJSON();
+    const data = personalPinGeoJSON(visible || (typeof getVisiblePins === 'function' ? getVisiblePins() : null));
     if (!map.getSource('personal-pins')) map.addSource('personal-pins', { type: 'geojson', data: data });
     else map.getSource('personal-pins').setData(data);
     if (!map.getLayer('personal-pins')) {
@@ -3685,7 +3686,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     attachHoldZoom(map);
     const onStyle = () => {
       ensureTexasLayers(map);
-      if (!map.getSource('personal-pins') || !map.getLayer('personal-pins')) ensurePersonalPinLayers(map);
+      if (!map.getSource('personal-pins') || !map.getLayer('personal-pins')) ensurePersonalPinLayers(map, getVisiblePins());
     };
     map.on('style.load', onStyle);
     map.on('styledata', onStyle);
@@ -3693,7 +3694,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       map.resize();
       applyDetourLimits(map);
       ensureTexasLayers(map);
-      ensurePersonalPinLayers(map);
+      ensurePersonalPinLayers(map, typeof getVisiblePins === 'function' ? getVisiblePins() : null);
     });
     applyDetourLimits(map);
     if (window.ResizeObserver) {
@@ -3805,6 +3806,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.addEventListener('click', () => {
         mapDay = o.date;
         renderMapDays();
+        renderChips();
+        renderPinList();
+        updateCountPill();
         scheduleMapWork();
       });
       bar.appendChild(b);
@@ -3835,7 +3839,6 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     return null;
   }
   function stopDone(day, s) {
-    if (store.get(LEGACY_DONE_KEY(day.date, s.n)) == null) return false;
     return store.get(DONE_KEY(day.date, s.n)) === '1';
   }
   function setStopDone(day, s, on) {
@@ -3846,6 +3849,49 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       store.del(DONE_KEY(day.date, s.n));
       store.del(LEGACY_DONE_KEY(day.date, s.n));
     }
+  }
+  function migratePinScope() {
+    if (store.get('detour.pinScopeMigrated') === '2') return;
+    const shift = shiftDate();
+    const backup = {};
+    const keys = [];
+    try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) {}
+    keys.forEach(k => {
+      if (!k) return;
+      const legacyDone = /^detour\.done\.(\d{4}-\d{2}-\d{2})\.(\d+)$/.exec(k);
+      const legacySkip = /^detourSkip:(stop:\d{4}-\d{2}-\d{2}:\d+|custom:.+)$/.exec(k);
+      const legacyCustomDone = /^detourCustomDone:(.+)$/.exec(k);
+      if (!legacyDone && !legacySkip && !legacyCustomDone) return;
+      backup[k] = store.get(k);
+      if (legacyDone) {
+        const next = 'detour.done.' + shift + '.' + legacyDone[1] + '.' + legacyDone[2];
+        if (store.get(next) == null) store.set(next, store.get(k));
+      }
+      if (legacySkip && legacySkip[1].indexOf('stop:') === 0) {
+        const next = 'detourSkip:' + shift + ':' + legacySkip[1];
+        if (store.get(next) == null) store.set(next, store.get(k));
+      }
+    });
+    store.set('detour.pinScopeBackup', JSON.stringify(backup));
+    store.set('detour.pinScopeMigrated', '2');
+    flushStore();
+  }
+  function getVisiblePins() {
+    const day = typeof mapSelectedDay === 'function' ? mapSelectedDay() : null;
+    const failures = PINNABLE.filter(f => mapPasses(f) && hasCoords(f.lat, f.lng));
+    if (!day) return { mode: 'failures', failures: failures, stops: [], replacements: [] };
+    const stops = [];
+    const replacementIds = {};
+    day.legs.forEach(leg => leg.stops.forEach(s => {
+      if (!plotPoint(s)) return;
+      stops.push({ day: day, leg: leg, s: s });
+      const rec = readSkip(routeStopId(day, s));
+      if (rec && rec.redirectedToPinId && String(rec.redirectedToPinId).indexOf('custom:') === 0) {
+        replacementIds[String(rec.redirectedToPinId).slice(7)] = true;
+      }
+    }));
+    const replacements = readCustomPins().filter(p => replacementIds[p.id]);
+    return { mode: 'day', failures: failures, stops: stops, replacements: replacements };
   }
   function migrateRouteShiftState() {
     const shift = shiftDate();
@@ -3887,7 +3933,6 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   const skipCache = {};
   function readSkip(id) {
-    if (String(id).indexOf('stop:') === 0 && store.get(legacySkipKey(id)) == null) return null;
     const rawText = store.get(skipKey(id)) || '';
     const cached = skipCache[id];
     if (cached && cached.raw === rawText) return cached.rec;
@@ -4082,6 +4127,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (String(id).indexOf('stop:') === 0) {
       const parts = String(id).split(':');
       store.del(DONE_KEY(parts[1], Number(parts[2])));
+      store.del(LEGACY_DONE_KEY(parts[1], Number(parts[2])));
       store.del(LEGACY_DONE_KEY(parts[1], Number(parts[2])));
     }
     if (String(id).indexOf('custom:') === 0) store.del('detourCustomDone:' + String(id).slice(7));
@@ -4589,12 +4635,14 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       return { type: 'FeatureCollection', features: features };
     }
 
-    function syncRouteMarkers() {
-      const day = mapSelectedDay();
+    function syncRouteMarkers(visible) {
+      const rows = (visible || getVisiblePins()).stops;
       const keep = {};
-      if (day) {
-        day.legs.forEach(leg => {
-          leg.stops.forEach(s => {
+      if (rows.length) {
+        rows.forEach(item => {
+          const day = item.day;
+          const leg = item.leg;
+          const s = item.s;
             const p = plotPoint(s);
             if (!p) return;
             const key = day.date + ':' + s.n;
@@ -4624,7 +4672,6 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
             marker._el.classList.toggle('done', !!done);
             marker._el.classList.toggle('skipped', !!skipped);
             marker._el.dataset.skipped = skipped ? '1' : '0';
-          });
         });
       }
       for (let i = routeMarkers.length - 1; i >= 0; i--) {
@@ -4638,13 +4685,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const clusterRings = [];
     const spiderMarkers = [];
     let spiderOpen = false;
-    function filteredFailures() {
-      return PINNABLE.filter(f => mapPasses(f) && hasCoords(f.lat, f.lng));
+    function filteredFailures(visible) {
+      return (visible || getVisiblePins()).failures;
     }
-    function failureGeoJSON() {
+    function failureGeoJSON(visible) {
       return {
         type: 'FeatureCollection',
-        features: filteredFailures().map(f => {
+        features: filteredFailures(visible).map(f => {
           const properties = {
             id: f.id,
             type: f.type,
@@ -4780,8 +4827,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!map.getLayer('failure-heatmap')) return;
       map.setLayoutProperty('failure-heatmap', 'visibility', on ? 'visible' : 'none');
     }
-    function ensureFailureLayers() {
-      const data = failureGeoJSON();
+    function ensureFailureLayers(visible) {
+      const data = failureGeoJSON(visible);
       if (!map.getSource('failures')) {
         map.addSource('failures', {
           type: 'geojson',
@@ -4887,10 +4934,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       setHeatmapVisible(heatmapOn);
       syncClusterRings();
     }
-    function syncFailureMarkers() {
+    function syncFailureMarkers(visible) {
       if (!map.getSource('failures') && !map.isStyleLoaded()) return;
       if (spiderOpen) clearSpider();
-      ensureFailureLayers();
+      ensureFailureLayers(visible);
       updateCountPill();
     }
     function expandCluster(feat) {
@@ -5103,18 +5150,19 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!map) return;
       if (mapWorkPaused() || (tabMap && tabMap.hidden)) {
         mapDirty = true;
-        if (mini.map) ensurePersonalPinLayers(mini.map);
+        if (mini.map) ensurePersonalPinLayers(mini.map, getVisiblePins());
         return;
       }
-      syncRouteMarkers();
+      const visible = getVisiblePins();
+      syncRouteMarkers(visible);
       if (!map.isStyleLoaded()) {
         map.once('idle', () => { if (mapView.sync) mapView.sync(); });
         return;
       }
       ensureRouteLayers();
-      syncFailureMarkers();
-      ensurePersonalPinLayers(map);
-      if (mini.map) ensurePersonalPinLayers(mini.map);
+      syncFailureMarkers(visible);
+      ensurePersonalPinLayers(map, visible);
+      if (mini.map) ensurePersonalPinLayers(mini.map, visible);
     };
     mapView.flyTo = function (lng, lat) {
       map.flyTo({ center: clampLngLat(lng, lat), zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
@@ -5125,7 +5173,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         updateCountPill();
         return;
       }
-      syncFailureMarkers();
+      const visible = getVisiblePins();
+      syncFailureMarkers(visible);
       if (mapView.sync) mapView.sync();
     };
     mapView.resize = function () {
@@ -5207,10 +5256,16 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           }
         },
         flyTo: (lng, lat) => { if (mapView.flyTo) mapView.flyTo(lng, lat); },
-        personalPins: () => ({
-          count: readCustomPins().length,
-          layer: !!(map && map.getLayer('personal-pins'))
-        }),
+        personalPins: () => {
+          const src = map && map.getSource('personal-pins');
+          const data = src && src._data;
+          const features = data && data.features ? data.features.length : 0;
+          return {
+            count: features,
+            stored: readCustomPins().length,
+            layer: !!(map && map.getLayer('personal-pins'))
+          };
+        },
         focusStop: (dayDate, n) => {
           const day = ROUTE_LEGS.find(d => d.date === dayDate);
           if (!day) return;
@@ -6219,7 +6274,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (back) back.hidden = true;
   }
   function stopLogDay() {
-    return mapSelectedDay() || ROUTE_LEGS.find(d => d.date === currentDay) || ROUTE_LEGS[0];
+    return mapSelectedDay();
   }
   function stopLogStatus(day, s) {
     const rec = readSkip(routeStopId(day, s));
@@ -6233,8 +6288,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function renderStopLog() {
     const box = document.getElementById('stopLogRows');
     const day = stopLogDay();
-    if (!box || !day) return;
+    if (!box) return;
     box.innerHTML = '';
+    if (!day) {
+      box.innerHTML = '<div class="stoplogdetail">Failures Only shows failure pins. Pick a day to see that day\'s stops.</div>';
+      return;
+    }
     day.legs.forEach(leg => leg.stops.forEach(s => {
       const row = document.createElement('button');
       row.type = 'button';
@@ -6283,6 +6342,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   bindStopLog();
   migrateRouteShiftState();
+  migratePinScope();
   migrateLegacyStatuses();
   refreshAnchorState();
   refreshTrafficKeyField();

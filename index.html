@@ -307,6 +307,18 @@
     .mapwrap .maplibregl-ctrl-bottom-right { bottom: 228px; }
   }
   .timeline { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; background: rgba(8,12,18,.94); border: 1px solid rgba(148,163,184,.28); border-radius: 12px; padding: 8px 10px 9px; }
+  .retesttoggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .retesttoggle button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 700; }
+  .stoplogback { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.28); }
+  .stoplogback[hidden], .stoplog[hidden] { display: none; }
+  .stoplog { position: absolute; top: 8px; right: 8px; z-index: 9; width: min(320px, calc(100% - 72px)); max-height: 70vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; background: #121821; border: 1px solid var(--line); border-radius: 12px; }
+  .stoploghead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; background: #121821; border-bottom: 1px solid var(--line); }
+  .stoploghead button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 22px; }
+  .stoplogrow { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); padding: 10px 12px; min-height: 44px; }
+  .stoplogdetail { padding: 0 12px 10px; color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+  @media (max-width: 420px) {
+    .stoplog { width: calc(100% - 56px); }
+  }
   .timeline .trow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .timeline button { border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 9px; min-height: 36px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
   .timeline button[aria-pressed="true"] { background: #e6edf3; color: #0b0f14; border-color: #e6edf3; font-weight: 700; }
@@ -397,6 +409,12 @@
       <div id="map" role="application" aria-label="dark navigation map"></div>
       <div class="mapbtns">
         <button id="btnResetView" type="button">Reset View</button>
+        <button id="btnStopLog" type="button">Stop log</button>
+      </div>
+      <div class="stoplogback" id="stopLogBack" hidden></div>
+      <div class="stoplog" id="stopLog" hidden>
+        <div class="stoploghead"><span>Stop log</span><button type="button" id="stopLogClose" aria-label="close stop log">×</button></div>
+        <div id="stopLogRows"></div>
       </div>
       <div class="hudnotice" id="hudNotice" hidden></div>
       <div class="maphint">drag to pan · pinch to zoom · tap a pin or cluster</div>
@@ -1885,7 +1903,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   let gradeVersion = 0;
   function gradeKeyTouches(k) {
     k = String(k || '');
-    return k.indexOf('detourNotes:') === 0 || k.indexOf('detourTripComment:') === 0 || k.indexOf('detourSkip:') === 0 || k.indexOf('detour.done.') === 0 || k.indexOf('detourCustomDone:') === 0 || k === 'detourCustomPins' || k === 'detour.retests' || k.indexOf('detour.status.') === 0;
+    return k.indexOf('detourNotes:') === 0 || k.indexOf('detourTripComment:') === 0 || k.indexOf('detourSkip:') === 0 || k.indexOf('detour.done.') === 0 || k.indexOf('detourCustomDone:') === 0 || k === 'detourCustomPins' || k === 'detour.retests' || k.indexOf('detour.status.') === 0 || k.indexOf('detour.pinRetest:') === 0;
   }
   function bumpGrade(k) {
     if (gradeKeyTouches(k)) gradeVersion++;
@@ -2031,7 +2049,21 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (s === 'still fails') return 'still_fails';
     return VALID_STATUS.indexOf(s) >= 0 ? s : null;
   }
+  function pinRetestKey(id) { return 'detour.pinRetest:' + id; }
+  function readPinRetest(id) {
+    try {
+      const raw = JSON.parse(store.get(pinRetestKey(id)) || 'null');
+      if (!raw || (raw.result !== 'passed' && raw.result !== 'still_fails')) return null;
+      return { result: raw.result, date: typeof raw.date === 'string' ? raw.date : '' };
+    } catch (e) { return null; }
+  }
+  function writePinRetest(id, result) {
+    if (result !== 'passed' && result !== 'still_fails') store.del(pinRetestKey(id));
+    else store.set(pinRetestKey(id), JSON.stringify({ result: result, date: localDateStr() }));
+  }
   function statusOf(f) {
+    const pinRetest = readPinRetest(f.id);
+    if (pinRetest) return pinRetest.result === 'passed' ? 'handled' : 'still_fails';
     const latest = latestAnyRetest(f.id);
     if (latest && (latest.result === 'handled' || latest.result === 'still_fails')) return latest.result;
     const s = normalizeStatus(store.get(STATUS_KEY(f.id)));
@@ -2039,6 +2071,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     return normalizeStatus(f.repro_status) || 'untested';
   }
   function statusDate(f) {
+    const pinRetest = readPinRetest(f.id);
+    if (pinRetest && pinRetest.date) return pinRetest.date;
     const latest = latestAnyRetest(f.id);
     if (latest && (latest.result === 'handled' || latest.result === 'still_fails')) return latest.date || '';
     if (statusOf(f) === 'untested') return '';
@@ -2758,9 +2792,19 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   let gradeCache = null;
   let gradeCacheKey = '';
+  function retestSuffix(s) {
+    const retest = s && s.case_id ? readPinRetest(s.case_id) : null;
+    if (!retest) return '';
+    return retest.result === 'passed' ? ' · Retest Passed' : ' · Still Fails';
+  }
+  function findStopForScore(day, id) {
+    let hit = null;
+    day.legs.forEach(leg => leg.stops.forEach(s => { if (routeStopId(day, s) === id) hit = s; }));
+    return hit;
+  }
   function routeRecap(day) {
     day = day || selectedRouteDay();
-    const cacheKey = gradeVersion + ':' + (day && day.date) + ':' + currentDay;
+    const cacheKey = gradeVersion + ':' + (day && day.date) + ':' + currentDay + ':' + shiftDate();
     if (gradeCache && gradeCacheKey === cacheKey) return gradeCache;
     const rows = [];
     const scoredIds = {};
@@ -2775,7 +2819,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         rows.push({
           id: id,
           title: title,
-          status: replaced ? ('Replaced → ' + pinName(replaced)) : (text.trim() ? 'Skipped' : 'Skipped N/A'),
+          status: (replaced ? ('Replaced → ' + pinName(replaced)) : (text.trim() ? 'Skipped' : 'Skipped N/A')) + retestSuffix(s),
           text: text,
           na: !text.trim(),
           confirmed: true,
@@ -2795,7 +2839,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
           });
         }
       } else if (stopDone(day, s)) {
-        rows.push({ id: id, title: title, status: 'Done', text: text, na: false, confirmed: true, scoreId: id });
+        rows.push({ id: id, title: title, status: 'Done' + retestSuffix(s), text: text, na: false, confirmed: true, scoreId: id });
         scoredIds[id] = true;
       } else {
         rows.push({ id: id, title: title, status: 'Pending', text: text, na: true, confirmed: true, scoreId: id });
@@ -2803,14 +2847,28 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }));
     const scored = rows.map(row => {
       if (row.na) return Object.assign(row, { overall: null, stationary: null, lowSpeed: null, highSpeed: null, destination: null, chips: {} });
-      return Object.assign(row, scorePinText(row.text));
+      const scoredRow = Object.assign(row, scorePinText(row.text));
+      const stop = day && row.id && String(row.id).indexOf('stop:') === 0 ? findStopForScore(day, row.id) : null;
+      const retest = stop && stop.case_id ? readPinRetest(stop.case_id) : null;
+      if (retest && retest.result === 'passed') {
+        scoredRow.overall = clampScore((scoredRow.overall == null ? 10 : scoredRow.overall) + 1);
+        scoredRow.retest = 'Retest Passed';
+      } else if (retest && retest.result === 'still_fails') {
+        scoredRow.overall = clampScore((scoredRow.overall == null ? 10 : scoredRow.overall) - 2);
+        scoredRow.stationary = clampScore((scoredRow.stationary == null ? 10 : scoredRow.stationary) - 2);
+        scoredRow.lowSpeed = clampScore((scoredRow.lowSpeed == null ? 10 : scoredRow.lowSpeed) - 2);
+        scoredRow.highSpeed = clampScore((scoredRow.highSpeed == null ? 10 : scoredRow.highSpeed) - 2);
+        scoredRow.destination = clampScore((scoredRow.destination == null ? 10 : scoredRow.destination) - 2);
+        scoredRow.retest = 'Still Fails';
+      }
+      return scoredRow;
     });
     gradeCache = scored;
     gradeCacheKey = cacheKey;
     return scored;
   }
   function visitedPins(day) {
-    return routeRecap(day).filter(row => !row.na && row.status !== 'Pending' && (row.status === 'Done' || row.status === 'Skipped' || row.replacement));
+    return routeRecap(day).filter(row => !row.na && row.status !== 'Pending' && (row.status === 'Done' || row.status.indexOf('Done ·') === 0 || row.status === 'Skipped' || row.status.indexOf('Skipped') === 0 || row.status.indexOf('Replaced') === 0 || row.replacement));
   }
   function readRouteSummaries() {
     try {
@@ -3086,6 +3144,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       '<div class="kv"><div class="k">source</div><a class="src small" target="_blank" rel="noopener noreferrer" href="' + esc(f.source_url) + '">' + esc(f.source_url) + '</a></div>' +
       notesMarkup() +
       gradeMarkup() +
+      '<div class="retesttoggle" role="group" aria-label="retest result">' +
+        '<button type="button" class="btn" data-pin-retest="passed" aria-pressed="' + String(readPinRetest(f.id) && readPinRetest(f.id).result === 'passed') + '">Retest Passed</button>' +
+        '<button type="button" class="btn" data-pin-retest="still_fails" aria-pressed="' + String(readPinRetest(f.id) && readPinRetest(f.id).result === 'still_fails') + '">Still Fails</button>' +
+      '</div>' +
       '<div class="actions">' +
         '<button class="btn" type="button" id="btnCopyLoc">Copy Coords/Address</button>' +
         '<button class="btn" type="button" id="btnSharePin">Share Pin</button>' +
@@ -3132,6 +3194,18 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (typeof renderStats === 'function') renderStats();
       toast('saved: ' + (v === 'could_not_reproduce' ? 'Could Not Reproduce' : (STATUS_LABEL[v] || v)) + ' · ' + build);
     });
+    document.querySelectorAll('[data-pin-retest]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (snapshotRetests) { toast('snapshot is read-only'); return; }
+        const next = btn.dataset.pinRetest;
+        const current = readPinRetest(f.id);
+        writePinRetest(f.id, current && current.result === next ? '' : next);
+        openSheet(f);
+        renderChips(); renderPinList(); updateCountPill(); scheduleMapWork();
+        if (typeof renderCompare === 'function') renderCompare();
+        if (typeof renderStats === 'function') renderStats();
+      });
+    });
     document.getElementById('btnSharePin').addEventListener('click', () => {
       const link = location.origin + location.pathname + '#pin=' + encodeURIComponent(f.id);
       copyWithFeedback(link, 'pin link copied · ' + tierBadgeLabel(f));
@@ -3169,6 +3243,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   backdrop.addEventListener('click', closeSheet);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (typeof stopLogOpen === 'function' && stopLogOpen()) {
+      e.preventDefault();
+      closeStopLog();
+      return;
+    }
     if (typeof skipPickerOpen === 'function' && skipPickerOpen()) {
       e.preventDefault();
       closeSkipPicker();
@@ -3755,17 +3834,60 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (hasCoords(s.lat, s.lng)) return { lat: s.lat, lng: s.lng };
     return null;
   }
-  function stopDone(day, s) { return store.get(DONE_KEY(day.date, s.n)) === '1'; }
+  function stopDone(day, s) {
+    if (store.get(LEGACY_DONE_KEY(day.date, s.n)) == null) return false;
+    return store.get(DONE_KEY(day.date, s.n)) === '1';
+  }
+  function setStopDone(day, s, on) {
+    if (on) {
+      store.set(DONE_KEY(day.date, s.n), '1');
+      store.set(LEGACY_DONE_KEY(day.date, s.n), '1');
+    } else {
+      store.del(DONE_KEY(day.date, s.n));
+      store.del(LEGACY_DONE_KEY(day.date, s.n));
+    }
+  }
+  function migrateRouteShiftState() {
+    const shift = shiftDate();
+    const keys = [];
+    try { for (let i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i)); } catch (e) {}
+    keys.forEach(k => {
+      if (!k) return;
+      const done = /^detour\.done\.(\d{4}-\d{2}-\d{2})\.(\d+)$/.exec(k);
+      if (done && store.get('detour.routeShiftMigrated') !== '1') {
+        const next = 'detour.done.' + shift + '.' + done[1] + '.' + done[2];
+        if (store.get(next) == null) store.set(next, store.get(k));
+      }
+      const skip = /^detourSkip:stop:(\d{4}-\d{2}-\d{2}):(\d+)$/.exec(k);
+      if (skip && store.get('detour.routeShiftMigrated') !== '1') {
+        const next = 'detourSkip:' + shift + ':stop:' + skip[1] + ':' + skip[2];
+        if (store.get(next) == null) store.set(next, store.get(k));
+      }
+    });
+    keys.concat(Object.keys(mem)).forEach(k => {
+      const done = /^detour\.done\.(\d{4}-\d{2}-\d{2})\.(\d{4}-\d{2}-\d{2})\.(\d+)$/.exec(k || '');
+      if (done && done[1] === shift && store.get(LEGACY_DONE_KEY(done[2], done[3])) == null) store.del(k);
+      const skip = /^detourSkip:(\d{4}-\d{2}-\d{2}):(stop:\d{4}-\d{2}-\d{2}:\d+)$/.exec(k || '');
+      if (skip && skip[1] === shift && store.get(legacySkipKey(skip[2])) == null) store.del(k);
+    });
+    store.set('detour.routeShiftMigrated', '1');
+    flushStore();
+  }
   const CUSTOM_PINS_KEY = 'detourCustomPins';
   const SKIP_REASONS = ['Closed', 'Changed route to other pin', 'Traffic / Time', 'Other'];
   function routeStopId(day, s) { return 'stop:' + day.date + ':' + s.n; }
-  function skipKey(id) { return 'detourSkip:' + id; }
+  function skipKey(id) {
+    if (String(id).indexOf('stop:') === 0) return 'detourSkip:' + shiftDate() + ':' + id;
+    return 'detourSkip:' + id;
+  }
+  function legacySkipKey(id) { return 'detourSkip:' + id; }
   function inTexasBox(lat, lng) {
     lat = Number(lat); lng = Number(lng);
     return isFinite(lat) && isFinite(lng) && lng >= -106.65 && lng <= -93.51 && lat >= 25.84 && lat <= 36.50;
   }
   const skipCache = {};
   function readSkip(id) {
+    if (String(id).indexOf('stop:') === 0 && store.get(legacySkipKey(id)) == null) return null;
     const rawText = store.get(skipKey(id)) || '';
     const cached = skipCache[id];
     if (cached && cached.raw === rawText) return cached.rec;
@@ -3793,8 +3915,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (rec.redirectedToPinId) out.redirectedToPinId = rec.redirectedToPinId;
     delete skipCache[id];
     store.set(skipKey(id), JSON.stringify(out));
+    if (String(id).indexOf('stop:') === 0) store.set(legacySkipKey(id), JSON.stringify(out));
   }
-  function clearSkip(id) { delete skipCache[id]; store.del(skipKey(id)); }
+  function clearSkip(id) {
+    delete skipCache[id];
+    store.del(skipKey(id));
+    if (String(id).indexOf('stop:') === 0) store.del(legacySkipKey(id));
+  }
   function stopSkipped(day, s) { return !!readSkip(routeStopId(day, s)); }
   function replacementStillThere(id) {
     if (!id) return false;
@@ -3831,7 +3958,15 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const keys = {};
     Object.keys(mem).forEach(k => { keys[k] = true; });
     try { for (let i = 0; i < localStorage.length; i++) keys[localStorage.key(i)] = true; } catch (e) {}
-    return Object.keys(keys).filter(k => k && k.indexOf('detourSkip:') === 0).map(k => k.slice('detourSkip:'.length));
+    const ids = {};
+    Object.keys(keys).filter(k => k && k.indexOf('detourSkip:') === 0).forEach(k => {
+      const id = k.slice('detourSkip:'.length);
+      const scoped = /^\d{4}-\d{2}-\d{2}:(stop:.+)$/.exec(id);
+      if (scoped) {
+        if (id.indexOf(shiftDate() + ':') === 0) ids[scoped[1]] = true;
+      } else if (id.indexOf('stop:') !== 0) ids[id] = true;
+    });
+    return Object.keys(ids);
   }
   function pinName(id) {
     if (String(id).indexOf('anchor:') === 0) return String(id).slice(7);
@@ -3947,6 +4082,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (String(id).indexOf('stop:') === 0) {
       const parts = String(id).split(':');
       store.del(DONE_KEY(parts[1], Number(parts[2])));
+      store.del(LEGACY_DONE_KEY(parts[1], Number(parts[2])));
     }
     if (String(id).indexOf('custom:') === 0) store.del('detourCustomDone:' + String(id).slice(7));
     writeSkip(id, { reason: reason, note: String(note || '').slice(0, 80), skippedAt: localDateStr(), redirectedToPinId: redirectedToPinId || '' });
@@ -4343,9 +4479,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     body.querySelector('#routeCardDone').addEventListener('change', ev => {
       if (ev.target.checked) {
-        store.set(DONE_KEY(day.date, s.n), '1');
+        setStopDone(day, s, true);
         clearSkip(routeStopId(day, s));
-      } else store.del(DONE_KEY(day.date, s.n));
+      } else setStopDone(day, s, false);
       renderDay();
       if (mapView.sync) mapView.sync();
       maybeShowRouteSummary(day);
@@ -5219,7 +5355,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
 
   // ---------- routes ----------
-  const DONE_KEY = (date, n) => 'detour.done.' + date + '.' + n;
+  function shiftDate() { return localDateStr(); }
+  const DONE_KEY = (date, n) => 'detour.done.' + shiftDate() + '.' + date + '.' + n;
+  const LEGACY_DONE_KEY = (date, n) => 'detour.done.' + date + '.' + n;
   let currentDay = null;
   let undoState = null;
   function todayStr() {
@@ -5436,10 +5574,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         const cb = ev.target.closest('input[data-done]');
         if (!cb) return;
         const n = Number(cb.dataset.done);
+        const stop = leg.stops.find(x => x.n === n);
+        if (!stop) return;
         if (cb.checked) {
-          store.set(DONE_KEY(day.date, n), '1');
+          setStopDone(day, stop, true);
           clearSkip('stop:' + day.date + ':' + n);
-        } else store.del(DONE_KEY(day.date, n));
+        } else setStopDone(day, stop, false);
         renderDay();
         maybeShowRouteSummary(day);
       });
@@ -5468,7 +5608,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   resetBtn.addEventListener('click', () => {
     const day = ROUTE_LEGS.find(d => d.date === currentDay) || ROUTE_LEGS[0];
     if (undoState && undoState.date === day.date && resetBtn.dataset.mode === 'undo') {
-      undoState.keys.forEach(n => store.set(DONE_KEY(day.date, n), '1'));
+      undoState.keys.forEach(n => {
+        const stop = day.legs.reduce((a, l) => a.concat(l.stops), []).find(s => s.n === n);
+        if (stop) setStopDone(day, stop, true);
+      });
       undoState = null; resetBtn.dataset.mode = ''; resetBtn.textContent = 'Reset Checkboxes';
       renderDay(); toast('reset undone');
       return;
@@ -5481,7 +5624,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }
     resetArm = false; clearTimeout(resetTimer);
     const keys = day.legs.reduce((a, l) => a.concat(l.stops), []).filter(s => store.get(DONE_KEY(day.date, s.n)) === '1').map(s => s.n);
-    keys.forEach(n => store.del(DONE_KEY(day.date, n)));
+    keys.forEach(n => {
+      const stop = day.legs.reduce((a, l) => a.concat(l.stops), []).find(s => s.n === n);
+      if (stop) setStopDone(day, stop, false);
+    });
     undoState = { date: day.date, keys };
     resetBtn.dataset.mode = 'undo'; resetBtn.textContent = 'Undo reset';
     setTimeout(() => { if (resetBtn.dataset.mode === 'undo') { resetBtn.dataset.mode = ''; resetBtn.textContent = 'Reset Checkboxes'; undoState = null; } }, 8000);
@@ -5581,7 +5727,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     delete out['detour.traffic.tomtom'];
     Object.keys(out).forEach(k => {
-      if (k.indexOf('detourNotes:') === 0 || k.indexOf('detourTrips:') === 0 || k.indexOf('detourTripDraft:') === 0 || k.indexOf('detourTripComment:') === 0 || k === 'detourTripWeighted' || k === 'detourRouteOverride' || k === 'detourRouteSummaries' || k.indexOf('detourSkip:') === 0 || k === 'detourCustomPins' || k.indexOf('detourCustomDone:') === 0) delete out[k];
+      if (k.indexOf('detourNotes:') === 0 || k.indexOf('detourTrips:') === 0 || k.indexOf('detourTripDraft:') === 0 || k.indexOf('detourTripComment:') === 0 || k === 'detourTripWeighted' || k === 'detourRouteOverride' || k === 'detourRouteSummaries' || k.indexOf('detourSkip:') === 0 || k === 'detourCustomPins' || k.indexOf('detourCustomDone:') === 0 || k.indexOf('detour.pinRetest:') === 0 || k.indexOf('detour.done.') === 0) delete out[k];
     });
     return out;
   }
@@ -6062,6 +6208,81 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   });
 
   // ---------- boot ----------
+  function stopLogOpen() {
+    const panel = document.getElementById('stopLog');
+    return !!(panel && !panel.hidden);
+  }
+  function closeStopLog() {
+    const panel = document.getElementById('stopLog');
+    const back = document.getElementById('stopLogBack');
+    if (panel) panel.hidden = true;
+    if (back) back.hidden = true;
+  }
+  function stopLogDay() {
+    return mapSelectedDay() || ROUTE_LEGS.find(d => d.date === currentDay) || ROUTE_LEGS[0];
+  }
+  function stopLogStatus(day, s) {
+    const rec = readSkip(routeStopId(day, s));
+    if (rec && rec.redirectedToPinId) return 'Replaced with ' + pinName(rec.redirectedToPinId);
+    if (rec) return 'Skipped · N/A';
+    const retest = s.case_id ? readPinRetest(s.case_id) : null;
+    if (retest) return retest.result === 'passed' ? 'Passed' : 'Still Fails';
+    if (stopDone(day, s)) return 'Done';
+    return 'Pending';
+  }
+  function renderStopLog() {
+    const box = document.getElementById('stopLogRows');
+    const day = stopLogDay();
+    if (!box || !day) return;
+    box.innerHTML = '';
+    day.legs.forEach(leg => leg.stops.forEach(s => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'stoplogrow';
+      row.textContent = '#' + s.n + ' ' + (s.anchor || niceLabel(s.label));
+      const detail = document.createElement('div');
+      detail.className = 'stoplogdetail';
+      detail.hidden = true;
+      row.addEventListener('click', () => {
+        const open = detail.hidden;
+        detail.hidden = !open;
+        if (!open) return;
+        const id = routeStopId(day, s);
+        const failure = s.case_id ? FAILURES_DATA.find(f => f.id === s.case_id) : null;
+        const bits = [];
+        bits.push(failure ? failure.summary : (s.note || s.address || s.label || ''));
+        const comment = store.get(commentKey(id)) || '';
+        const notes = store.get(noteStorageKey(id)) || '';
+        if (comment) bits.push('Trip Comments: ' + comment);
+        if (notes) bits.push('Destination Maneuver Notes: ' + notes);
+        bits.push('Status: ' + stopLogStatus(day, s));
+        detail.textContent = bits.filter(Boolean).join('\n');
+      });
+      box.appendChild(row);
+      box.appendChild(detail);
+    }));
+  }
+  function openStopLog() {
+    renderStopLog();
+    document.getElementById('stopLog').hidden = false;
+    document.getElementById('stopLogBack').hidden = false;
+    document.getElementById('stopLog').scrollTop = 0;
+  }
+  function bindStopLog() {
+    const panel = document.getElementById('stopLog');
+    const openBtn = document.getElementById('btnStopLog');
+    const closeBtn = document.getElementById('stopLogClose');
+    const back = document.getElementById('stopLogBack');
+    if (openBtn) openBtn.addEventListener('click', openStopLog);
+    if (closeBtn) closeBtn.addEventListener('click', closeStopLog);
+    if (back) back.addEventListener('click', closeStopLog);
+    if (!panel) return;
+    ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointermove', 'wheel'].forEach(type => {
+      panel.addEventListener(type, ev => ev.stopPropagation(), { passive: true });
+    });
+  }
+  bindStopLog();
+  migrateRouteShiftState();
   migrateLegacyStatuses();
   refreshAnchorState();
   refreshTrafficKeyField();

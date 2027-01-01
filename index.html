@@ -565,14 +565,15 @@ const FAILURES_DATA = [
   "title": "Model 3 on FSD turned left on a red arrow",
   "date": "2026-08-12",
   "type": "customer",
-  "lat": 30.3397,
-  "lng": -98.0387,
-  "address": "US-71 West & Pedernales Summit Pkwy, Austin (Bee Cave area), TX 78738",
+  "lat": 30.3282,
+  "lng": -98.0211,
+  "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
   "summary": "A 2019 Model 3 on FSD made a left turn while the left-turn signal showed a red arrow, and the owner had to be ready to intervene.",
   "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
   "repro_status": "untested",
   "failure_type": "ran red left-turn arrow",
-  "location_confidence": "confirmed",
+  "location_confidence": "approximate",
+  "location_note": "The complaint does not say which junction. The northwest end has no left-turn arrow.",
   "fsd_version": null,
   "date_note": "incident 2026-08-12; NHTSA complaint 11763911 filed 2026-09-13",
   "source_note": "readable copy of NHTSA complaint 11763911 (cases.json other_links)",
@@ -1050,14 +1051,14 @@ const ROUTE_LEGS = [
      },
      {
       "n": 11,
-      "label": "us-71 & pedernales summit pkwy",
-      "address": "US-71 West & Pedernales Summit Pkwy, Austin (Bee Cave area), TX 78738",
-      "lat": 30.3397,
-      "lng": -98.0387,
-      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video)",
+      "label": "sh-71 & pedernales summit pkwy, sweetwater entrance",
+      "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
+      "lat": 30.3282,
+      "lng": -98.0211,
+      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). The complaint does not say which junction. The northwest end has no left-turn arrow.",
       "case_id": "DET-0003",
       "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
-      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video)",
+      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). The complaint does not say which junction. The northwest end has no left-turn arrow.",
       "open_hours": "Public street",
       "closes_early": false
      }
@@ -1461,14 +1462,14 @@ const ROUTE_LEGS = [
     "stops": [
      {
       "n": 6,
-      "label": "us-71 & pedernales summit pkwy",
-      "address": "US-71 West & Pedernales Summit Pkwy, Austin (Bee Cave area), TX 78738",
-      "lat": 30.3397,
-      "lng": -98.0387,
-      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video)",
+      "label": "sh-71 & pedernales summit pkwy, sweetwater entrance",
+      "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
+      "lat": 30.3282,
+      "lng": -98.0211,
+      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). The complaint does not say which junction. The northwest end has no left-turn arrow.",
       "case_id": "DET-0003",
       "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
-      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video)",
+      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). The complaint does not say which junction. The northwest end has no left-turn arrow.",
       "open_hours": "Public street",
       "closes_early": false
      },
@@ -3176,7 +3177,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       (isUnverifiedSocialLead(f) ? '<span class="sociallead">Unverified / Social Lead</span>' : '') + '</div>' +
       '<div class="kv"><div class="k">build</div><div class="small">' + esc(buildOf(f).version) + (buildOf(f).inferred ? ' · inferred from post date' : ' · stated in source') + '</div></div>' +
       '<div class="kv"><div class="k">summary</div><div>' + esc(f.summary) + '</div></div>' +
-      '<div class="kv"><div class="k">location</div><div class="small">' + esc(f.address) + '</div><div class="coords muted small">' + esc(coord) + '</div></div>' +
+      '<div class="kv"><div class="k">location</div><div class="small">' + esc(f.address) + '</div><div class="coords muted small">' + esc(coord) + '</div>' + (f.location_note ? '<div class="muted small">' + esc(f.location_note) + '</div>' : '') + '</div>' +
       '<div class="kv"><div class="k">retest history</div><div class="retestlog" id="retestLog"></div>' +
         '<button class="btn" type="button" id="btnLogRetest">Log Retest</button>' +
         '<div id="retestForm" hidden>' +

@@ -279,7 +279,13 @@
   .skipbox { margin-top: 10px; display: grid; gap: 8px; }
   .skipreasons { display: flex; flex-wrap: wrap; gap: 6px; }
   .skipsearch { position: relative; }
-  .skipresults { display: grid; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .skippicker { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
+  .skippicker[hidden] { display: none; }
+  .skippickerback { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
+  .skippickerpanel { position: relative; z-index: 1; width: min(720px, 100%); max-height: 75vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; background: var(--panel); border: 1px solid var(--line); border-radius: 16px 16px 0 0; }
+  .skippickerhead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .skippickerhead button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 22px; }
+  .skipresults { display: grid; max-height: none; overflow: visible; border: 0; border-radius: 0; background: var(--panel); }
   .skipresults[hidden] { display: none; }
   .skipresults button, .skiphit { display: grid; gap: 2px; width: 100%; text-align: left; min-height: 44px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); }
   .skipresults button[aria-selected="true"], .skiphit[aria-selected="true"] { background: var(--panel2); }
@@ -452,6 +458,13 @@
 </main>
 
 <div class="sheet-backdrop" id="backdrop"></div>
+<div class="skippicker" id="skipPicker" hidden>
+  <div class="skippickerback" id="skipPickerBack"></div>
+  <div class="skippickerpanel" id="skipPickerPanel" role="dialog" aria-label="replacement picker">
+    <div class="skippickerhead"><span>Replacement</span><button type="button" id="skipPickerClose" aria-label="close replacement picker">×</button></div>
+    <div class="skipresults" id="skipResults" role="listbox"></div>
+  </div>
+</div>
 <aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
   <div class="grab"></div>
   <button class="close" id="sheetClose" type="button" aria-label="close">×</button>
@@ -3020,6 +3033,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   let sheetCloseTimer = null;
   function closeSheet() {
+    if (typeof closeSkipPicker === 'function') closeSkipPicker();
     if (sheet.hidden && !sheet.classList.contains('open')) return;
     collapseMiniMap();
     sheet.classList.remove('open'); backdrop.classList.remove('open');
@@ -3038,10 +3052,30 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   backdrop.addEventListener('click', closeSheet);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape') return;
+    if (typeof skipPickerOpen === 'function' && skipPickerOpen()) {
+      e.preventDefault();
+      closeSkipPicker();
+      return;
+    }
     if (sheet.hidden && !sheet.classList.contains('open')) return;
     e.preventDefault();
     closeSheet();
   });
+  function bindSkipPickerChrome() {
+    const picker = document.getElementById('skipPicker');
+    const panel = document.getElementById('skipPickerPanel');
+    const closeBtn = document.getElementById('skipPickerClose');
+    const back = document.getElementById('skipPickerBack');
+    if (!picker || picker._bound) return;
+    picker._bound = true;
+    if (closeBtn) closeBtn.addEventListener('click', closeSkipPicker);
+    if (back) back.addEventListener('click', closeSkipPicker);
+    ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointermove', 'wheel'].forEach(type => {
+      picker.addEventListener(type, ev => ev.stopPropagation(), { passive: true });
+    });
+    if (panel) panel.addEventListener('scroll', () => {}, { passive: true });
+  }
+  bindSkipPickerChrome();
 
   const mini = { map: null, marker: null, heading: null, spec: null };
   function miniSpecForFailure(f) {
@@ -3632,6 +3666,20 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   function clearSkip(id) { store.del(skipKey(id)); }
   function stopSkipped(day, s) { return !!readSkip(routeStopId(day, s)); }
+  function replacementStillThere(id) {
+    if (!id) return false;
+    if (String(id).indexOf('custom:') === 0) return readCustomPins().some(p => 'custom:' + p.id === id);
+    if (String(id).indexOf('anchor:') === 0) return !!anchorValue(String(id).slice(7));
+    return true;
+  }
+  function stopReplacementDone(day, s) {
+    if (!stopSkipped(day, s) || stopDone(day, s)) return false;
+    const rec = readSkip(routeStopId(day, s));
+    return !!(rec && replacementStillThere(rec.redirectedToPinId));
+  }
+  function completedStopCount(stops, day) {
+    return stops.filter(s => stopDone(day, s) || stopReplacementDone(day, s)).length;
+  }
   function readCustomPins() {
     try {
       const rows = JSON.parse(store.get(CUSTOM_PINS_KEY) || '[]');
@@ -3646,6 +3694,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     return Object.keys(keys).filter(k => k && k.indexOf('detourSkip:') === 0).map(k => k.slice('detourSkip:'.length));
   }
   function pinName(id) {
+    if (String(id).indexOf('anchor:') === 0) return String(id).slice(7);
     if (String(id).indexOf('custom:') === 0) {
       const pin = readCustomPins().find(p => p.id === String(id).slice(7));
       return pin ? pin.name : 'Personal pin';
@@ -3733,8 +3782,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   function replacementSearchMarkup(optional) {
     return (optional ? '<div class="k">Where did you go instead?</div>' : '') +
-      '<div class="skipsearch"><input id="skipSearch" type="search" maxlength="80" placeholder="address or business name" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="skipResults" aria-expanded="false">' +
-      '<div class="skipresults" id="skipResults" role="listbox" hidden></div></div>' +
+      '<div class="skipsearch"><input id="skipSearch" type="search" maxlength="80" placeholder="address or business name" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="skipResults" aria-expanded="false"></div>' +
       '<div class="muted small">Search uses a public geocoder.</div>';
   }
   function chooseSkipReason(id, reason, onChange) {
@@ -3791,6 +3839,22 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const miles = 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
     return (Math.round(miles * 10) / 10) + ' mi';
   }
+  function anchorReplacementHits(exceptId) {
+    const origin = skipOrigin(exceptId).point;
+    return ['WORK_BASE', 'HOME', 'WORKPLACE'].map(name => {
+      const saved = anchorValue(name);
+      if (!saved) return null;
+      const point = localAnchorCoords(saved);
+      return {
+        id: 'anchor:' + name,
+        name: name,
+        line2: [saved, point ? milesFrom(origin, point.lat, point.lng) : '', 'yours'].filter(Boolean).join(' · '),
+        kind: 'local',
+        lat: point ? point.lat : 0,
+        lng: point ? point.lng : 0
+      };
+    }).filter(Boolean);
+  }
   function localReplacementHits(q, exceptId) {
     const origin = skipOrigin(exceptId).point;
     const hits = [];
@@ -3833,6 +3897,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (!input) return;
     input.addEventListener('focus', () => {
       try { input.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { input.scrollIntoView(); }
+      openSkipPicker(id, onChange);
+      if (String(input.value || '').trim().length < 2) showAnchorPicker(id, onChange);
     });
     input.addEventListener('input', () => {
       clearTimeout(skipSearchTimer);
@@ -3862,11 +3928,40 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (!box) return;
     box.querySelectorAll('[data-hit]').forEach(btn => btn.setAttribute('aria-selected', String(Number(btn.dataset.hit) === skipSearchIndex)));
   }
+  function skipPickerOpen() {
+    const picker = document.getElementById('skipPicker');
+    return !!(picker && !picker.hidden);
+  }
+  function closeSkipPicker() {
+    const picker = document.getElementById('skipPicker');
+    if (picker) picker.hidden = true;
+    const input = document.getElementById('skipSearch');
+    if (input) input.setAttribute('aria-expanded', 'false');
+  }
+  function openSkipPicker(id, onChange) {
+    const picker = document.getElementById('skipPicker');
+    const panel = document.getElementById('skipPickerPanel');
+    if (!picker || !panel) return;
+    picker.hidden = false;
+    panel.scrollTop = 0;
+    picker._skipId = id;
+    picker._onChange = onChange;
+  }
+  function showAnchorPicker(id, onChange) {
+    skipSearchHits = anchorReplacementHits(id);
+    skipSearchIndex = skipSearchHits.length ? 0 : -1;
+    renderSkipHits(skipSearchHits);
+    document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
+      btn.addEventListener('click', () => chooseSkipHit(id, skipSearchHits[Number(btn.dataset.hit)], onChange));
+    });
+  }
   function renderSkipHits(hits, status) {
     const box = document.getElementById('skipResults');
     const input = document.getElementById('skipSearch');
     if (!box) return;
     box.hidden = false;
+    const panel = document.getElementById('skipPickerPanel');
+    if (panel) panel.scrollTop = 0;
     if (input) input.setAttribute('aria-expanded', 'true');
     if (status === 'searching') {
       box.innerHTML = '<div class="skipstatus"><span class="skipspin" aria-hidden="true"></span>Searching…</div>';
@@ -3937,12 +4032,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const box = document.getElementById('skipResults');
     if (!box) return;
     q = String(q || '').trim();
+    openSkipPicker(id, onChange);
     if (q.length < 2) {
-      box.hidden = true;
-      skipSearchHits = [];
+      showAnchorPicker(id, onChange);
       return;
     }
-    const local = localReplacementHits(q, id);
+    const local = anchorReplacementHits(id).concat(localReplacementHits(q, id));
     skipSearchHits = local;
     skipSearchIndex = local.length ? 0 : -1;
     renderSkipHits(local);
@@ -3958,7 +4053,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     try {
       const geo = await geocodeTexas(q, origin, skipSearchAbort.signal);
       if (seq !== skipSearchSeq || !document.getElementById('skipResults')) return;
-      skipSearchHits = dedupeHits(local.concat(geo));
+      skipSearchHits = dedupeHits(anchorReplacementHits(id).concat(localReplacementHits(q, id)).concat(geo));
       skipSearchIndex = skipSearchHits.length ? 0 : -1;
       renderSkipHits(skipSearchHits);
       document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
@@ -3999,6 +4094,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     body.querySelector('#btnDeleteCustom').addEventListener('click', () => {
       writeCustomPins(readCustomPins().filter(p => p.id !== pin.id));
       clearSkip(id);
+      skipsRedirectedTo('custom:' + pin.id).forEach(from => {
+        const rec = readSkip(from);
+        if (rec) writeSkip(from, { reason: rec.reason, note: rec.note, skippedAt: rec.skippedAt, redirectedToPinId: '' });
+      });
       store.del('detourCustomDone:' + pin.id);
       closeSheet();
       if (mapView.sync) mapView.sync();
@@ -5060,7 +5159,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function renderDay() {
     const day = ROUTE_LEGS.find(d => d.date === currentDay) || ROUTE_LEGS[0];
     const all = day.legs.reduce((a, l) => a.concat(l.stops), []);
-    const doneN = all.filter(s => store.get(DONE_KEY(day.date, s.n)) === '1').length;
+    const doneN = completedStopCount(all, day);
     document.getElementById('dayhead').innerHTML =
       '<h2>' + esc(day.label) + ': ' + esc(day.title) + '</h2>' +
       '<div class="muted small">' + esc(day.estimate) + ' · ' + doneN + '/' + all.length + ' stops done</div>' +
@@ -5070,7 +5169,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     day.legs.forEach(leg => {
       const card = document.createElement('div');
       card.className = 'leg';
-      const ld = leg.stops.filter(s => store.get(DONE_KEY(day.date, s.n)) === '1').length;
+      const ld = completedStopCount(leg.stops, day);
       const purl = legPreviewUrl(leg.stops);
       let html = '<div class="leghead"><span class="t">' + esc(leg.title) + '</span><span class="p" data-legprog="' + leg.leg + '">' + ld + '/' + leg.stops.length + ' done</span>' +
         (purl ? '<a target="_blank" rel="noopener noreferrer" href="' + esc(purl) + '">Preview Leg in Google Maps</a>' : '<span class="muted small">preview needs a saved anchor</span>') + '</div>';
@@ -5104,7 +5203,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         }
         html += '<div class="stop' + (isEdge ? ' edge' : '') + (isAnchor(s) ? ' anchor' : '') + (done ? ' done' : '') + (skipped ? ' skipped' : '') + '" data-n="' + s.n + '">' +
           '<div class="num">' + s.n + '</div>' +
-          '<div>' + body + (skipped ? '<div class="skipbadge">Skipped' + (readSkip(routeStopId(day, s)) && readSkip(routeStopId(day, s)).redirectedToPinId ? ' · Went to ' + esc(pinName(readSkip(routeStopId(day, s)).redirectedToPinId)) : '') + '</div>' : '') +
+          '<div>' + body + (skipped ? '<div class="skipbadge">Skipped · N/A' + (readSkip(routeStopId(day, s)) && readSkip(routeStopId(day, s)).redirectedToPinId ? ' · Went to ' + esc(pinName(readSkip(routeStopId(day, s)).redirectedToPinId)) : '') + '</div>' : '') +
           '<div class="row">' +
             '<button class="btn" type="button" data-copy="' + s.n + '">Copy</button>' +
             pin +
@@ -5142,12 +5241,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     renderNext();
     if (mapView.sync) mapView.sync();
     const all = day.legs.reduce((a, l) => a.concat(l.stops), []);
-    const doneN = all.filter(s => store.get(DONE_KEY(day.date, s.n)) === '1').length;
+    const doneN = completedStopCount(all, day);
     const head = document.getElementById('dayhead');
     head.querySelector('.muted').textContent = day.estimate + ' · ' + doneN + '/' + all.length + ' stops done';
     head.querySelector('.dayprog > i').style.width = (all.length ? doneN / all.length * 100 : 0) + '%';
     day.legs.forEach(leg => {
-      const ld = leg.stops.filter(s => store.get(DONE_KEY(day.date, s.n)) === '1').length;
+      const ld = completedStopCount(leg.stops, day);
       const el = document.querySelector('[data-legprog="' + leg.leg + '"]');
       if (el) el.textContent = ld + '/' + leg.stops.length + ' done';
     });

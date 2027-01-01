@@ -88,6 +88,19 @@
   .notebox textarea { width: 100%; min-height: 72px; resize: vertical; background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 10px; font: 14px/1.4 inherit; }
   .closeafter { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; }
   .closeafter input { width: 20px; height: 20px; }
+  .gradebox { margin-top: 10px; }
+  .gradebox textarea { width: 100%; min-height: 72px; resize: vertical; background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 10px; font: 14px/1.4 inherit; }
+  .graderow { margin: 8px 0; }
+  .stars { display: flex; flex-wrap: wrap; gap: 4px; }
+  .stars button { width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--text); cursor: pointer; font-size: 12px; }
+  .stars button[aria-pressed="true"] { background: #e6edf3; color: #0b0f14; border-color: #e6edf3; font-weight: 700; }
+  .tagrow { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tagrow button { min-height: 32px; }
+  .tripslist { display: grid; gap: 6px; margin-top: 8px; }
+  .triprow { display: flex; justify-content: space-between; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .gradecard { margin-top: 8px; }
+  .gradebars { display: flex; align-items: flex-end; gap: 3px; height: 42px; margin-top: 6px; }
+  .gradebars i { flex: 1 1 auto; background: #38bdf8; min-width: 4px; border-radius: 2px 2px 0 0; }
   .meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
   .kv { margin: 8px 0; }
   .kv .k { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
@@ -320,6 +333,7 @@
       <div class="comparesum" id="compareSummary">0 Fixed · 0 Still Fail · 0 New Regression · 0 Untested</div>
       <div class="chips" id="comparePills" role="group" aria-label="compare filters"></div>
       <div class="comparehint" id="compareHint" hidden>Log a retest from a failure card: pick the build, then Handled, Still Fails, or Could Not Reproduce.</div>
+      <div class="gradecard" id="compareGrade"></div>
     </div>
     <div class="statsbox" id="statsBox" hidden>
       <div class="statline" id="statTotal"></div>
@@ -328,6 +342,7 @@
       <div class="statline" id="statPass"></div>
       <div class="statline" id="statOpen"></div>
       <div class="statline" id="statRegress"></div>
+      <div class="gradecard" id="statsGrade"></div>
       <div class="small muted" id="shareLen"></div>
     </div>
   <div class="shareprompt" id="sharePrompt" hidden>
@@ -2398,6 +2413,237 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
     area.addEventListener('blur', save);
   }
+  const TRIP_TAGS = ['Jank Unparking', 'Bad Parking', 'Unnecessary Lane Changes', 'Missed Lane Changes', 'Harsh Braking', 'Swerves', 'Brake Jabbing', 'Hesitation', 'Too Slow', 'Too Fast', 'Bad Blinkers', 'Steering Jank', 'Debris Jank', 'VRU Jank', 'Right-on-Red Jank', 'Stop Sign Jank', 'C2G Jank', 'Reverse Jank'];
+  const TRIP_CATS = [['overall', 'Overall trip rating'], ['stationary', 'Stationary Behavior'], ['lowSpeed', 'Low Speed Behavior'], ['highSpeed', 'High Speed Behavior'], ['destination', 'Destination Behavior']];
+  const TRIP_WEIGHTED_KEY = 'detourTripWeighted';
+  function tripStoreKey(pinId) { return 'detourTrips:' + pinId; }
+  function tripDraftKey(pinId) { return 'detourTripDraft:' + pinId; }
+  function readTrips(pinId) {
+    try {
+      const rows = JSON.parse(store.get(tripStoreKey(pinId)) || '[]');
+      return Array.isArray(rows) ? rows : [];
+    } catch (e) { return []; }
+  }
+  function writeTrips(pinId, rows) {
+    store.set(tripStoreKey(pinId), JSON.stringify(rows));
+  }
+  function allTripRows() {
+    const out = [];
+    const keys = {};
+    Object.keys(mem).forEach(k => { keys[k] = true; });
+    try {
+      for (let i = 0; i < localStorage.length; i++) keys[localStorage.key(i)] = true;
+    } catch (e) {}
+    Object.keys(keys).forEach(k => {
+      if (!k || k.indexOf('detourTrips:') !== 0) return;
+      const pinId = k.slice('detourTrips:'.length);
+      readTrips(pinId).forEach(row => { if (row && row.tripId) out.push(row); });
+    });
+    return out;
+  }
+  function tripPinTitle(pinId) {
+    const f = FAILURES_DATA.find(x => x.id === pinId);
+    if (f) return f.title;
+    if (String(pinId).indexOf('stop:') === 0) {
+      const parts = String(pinId).split(':');
+      return 'Stop ' + (parts[2] || '');
+    }
+    return pinId;
+  }
+  function tripPinConfirmed(pinId) {
+    if (String(pinId).indexOf('stop:') === 0) return true;
+    const f = FAILURES_DATA.find(x => x.id === pinId);
+    if (!f) return false;
+    const tier = tierOf(f);
+    return tier === 'T1' || tier === 'T2' || corroborated(f).length > 0;
+  }
+  function emptyDraft() {
+    return { overall: null, stationary: null, lowSpeed: null, highSpeed: null, destination: null, tags: [], comment: '' };
+  }
+  function readDraft(pinId) {
+    try {
+      const raw = JSON.parse(store.get(tripDraftKey(pinId)) || 'null');
+      if (!raw || typeof raw !== 'object') return emptyDraft();
+      return {
+        overall: raw.overall || null,
+        stationary: raw.stationary || null,
+        lowSpeed: raw.lowSpeed || null,
+        highSpeed: raw.highSpeed || null,
+        destination: raw.destination || null,
+        tags: Array.isArray(raw.tags) ? raw.tags.filter(t => TRIP_TAGS.indexOf(t) >= 0) : [],
+        comment: typeof raw.comment === 'string' ? raw.comment : ''
+      };
+    } catch (e) { return emptyDraft(); }
+  }
+  function gradeMarkup() {
+    return '<div class="kv gradebox" id="gradeBox"></div>';
+  }
+  function starRow(key, label, value) {
+    let html = '<div class="graderow"><div class="k">' + esc(label) + '</div><div class="stars" data-grade="' + key + '">';
+    for (let n = 1; n <= 10; n++) {
+      html += '<button type="button" data-star="' + n + '" aria-pressed="' + String(value === n) + '" aria-label="' + esc(label) + ' ' + n + '">' + n + '</button>';
+    }
+    html += '</div><button type="button" class="chip gradeclear" data-clear="' + key + '">Clear</button></div>';
+    return html;
+  }
+  function paintGradeBox(pinId) {
+    const box = document.getElementById('gradeBox');
+    if (!box) return;
+    const draft = readDraft(pinId);
+    const trips = readTrips(pinId);
+    box.innerHTML = '<div class="k">Trip grade</div>' +
+      TRIP_CATS.map(pair => starRow(pair[0], pair[1], draft[pair[0]])).join('') +
+      '<div class="graderow"><div class="k">Behavior characteristics</div><div class="tagrow" id="tripTags">' +
+      TRIP_TAGS.map(tag => '<button type="button" class="chip" data-tag="' + esc(tag) + '" aria-pressed="' + String(draft.tags.indexOf(tag) >= 0) + '">' + esc(tag) + '</button>').join('') +
+      '</div></div>' +
+      '<div class="graderow"><label class="k" for="tripComment">Trip Comments</label><textarea id="tripComment" maxlength="500" placeholder="what happened on this trip">' + esc(draft.comment) + '</textarea></div>' +
+      '<div class="muted small">Trip grades stay on this device.</div>' +
+      '<div class="muted small" id="tripSaved" hidden>Saved locally</div>' +
+      '<button type="button" class="btn" id="btnLogTrip">Log trip</button>' +
+      '<div class="tripslist" id="tripList">' + (trips.length ? trips.slice().reverse().map(t => '<div class="triprow"><span>' + esc(t.savedAt) + ' · ' + esc(String(t.overall)) + '</span><button type="button" class="chip" data-deltrip="' + esc(t.tripId) + '">Delete</button></div>').join('') : '<div class="muted small">no trips logged</div>') + '</div>';
+    function flashSaved() {
+      const el = document.getElementById('tripSaved');
+      if (!el) return;
+      el.hidden = false;
+      clearTimeout(el._hide);
+      el._hide = setTimeout(() => { el.hidden = true; }, 1400);
+    }
+    function saveDraft(next) {
+      store.set(tripDraftKey(pinId), JSON.stringify(next));
+      flashSaved();
+    }
+    box.querySelectorAll('.stars button').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.parentNode.dataset.grade;
+        const n = Number(btn.dataset.star);
+        const next = readDraft(pinId);
+        next[key] = next[key] === n ? null : n;
+        saveDraft(next);
+        paintGradeBox(pinId);
+      });
+    });
+    box.querySelectorAll('[data-clear]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = readDraft(pinId);
+        next[btn.dataset.clear] = null;
+        saveDraft(next);
+        paintGradeBox(pinId);
+      });
+    });
+    box.querySelectorAll('[data-tag]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const next = readDraft(pinId);
+        const tag = btn.dataset.tag;
+        const i = next.tags.indexOf(tag);
+        if (i >= 0) next.tags.splice(i, 1);
+        else next.tags.push(tag);
+        saveDraft(next);
+        paintGradeBox(pinId);
+      });
+    });
+    const comment = document.getElementById('tripComment');
+    let commentTimer = 0;
+    if (comment) {
+      comment.addEventListener('input', () => {
+        clearTimeout(commentTimer);
+        commentTimer = setTimeout(() => {
+          const next = readDraft(pinId);
+          next.comment = comment.value;
+          saveDraft(next);
+        }, 400);
+      });
+      comment.addEventListener('blur', () => {
+        const next = readDraft(pinId);
+        next.comment = comment.value;
+        saveDraft(next);
+      });
+    }
+    const logBtn = document.getElementById('btnLogTrip');
+    if (logBtn) logBtn.addEventListener('click', () => {
+      const next = readDraft(pinId);
+      if (comment) next.comment = comment.value;
+      if (!next.overall) { toast('set an overall rating first'); return; }
+      const rows = readTrips(pinId);
+      rows.push({
+        tripId: 'trip-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+        pinId: pinId,
+        savedAt: localDateStr(),
+        overall: next.overall,
+        stationary: next.stationary,
+        lowSpeed: next.lowSpeed,
+        highSpeed: next.highSpeed,
+        destination: next.destination,
+        tags: next.tags.slice(),
+        comment: next.comment || ''
+      });
+      writeTrips(pinId, rows);
+      store.del(tripDraftKey(pinId));
+      paintGradeBox(pinId);
+      if (typeof renderStats === 'function') renderStats();
+      if (typeof renderCompare === 'function') renderCompare();
+      toast('trip logged');
+    });
+    box.querySelectorAll('[data-deltrip]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        writeTrips(pinId, readTrips(pinId).filter(t => t.tripId !== btn.dataset.deltrip));
+        paintGradeBox(pinId);
+        if (typeof renderStats === 'function') renderStats();
+        if (typeof renderCompare === 'function') renderCompare();
+      });
+    });
+  }
+  function avgOf(rows, key) {
+    const nums = rows.map(r => Number(r[key])).filter(n => isFinite(n) && n > 0);
+    if (!nums.length) return null;
+    return Math.round((nums.reduce((a, b) => a + b, 0) / nums.length) * 10) / 10;
+  }
+  function renderGradeCard(target) {
+    if (!target) return;
+    const weighted = store.get(TRIP_WEIGHTED_KEY) === '1';
+    const trips = allTripRows();
+    const confirmed = trips.filter(t => tripPinConfirmed(t.pinId));
+    const unverified = trips.filter(t => !tripPinConfirmed(t.pinId));
+    const headline = weighted ? confirmed : trips;
+    if (!trips.length) {
+      target.innerHTML = '<div class="k">Summary grade</div><div class="muted small">No trips logged yet.</div>' +
+        '<label class="closeafter"><input type="checkbox" id="' + target.id + 'Weighted"' + (weighted ? ' checked' : '') + '> Weighted by T1/Corroborated</label>';
+    } else {
+      const tags = {};
+      headline.forEach(t => (t.tags || []).forEach(tag => { tags[tag] = (tags[tag] || 0) + 1; }));
+      const top = Object.keys(tags).sort((a, b) => tags[b] - tags[a] || a.localeCompare(b)).slice(0, 5);
+      const scored = headline.filter(t => isFinite(Number(t.overall)));
+      const best = scored.slice().sort((a, b) => b.overall - a.overall || String(a.savedAt).localeCompare(String(b.savedAt)))[0];
+      const worst = scored.slice().sort((a, b) => a.overall - b.overall || String(a.savedAt).localeCompare(String(b.savedAt)))[0];
+      const cutoff = new Date();
+      cutoff.setDate(cutoff.getDate() - 29);
+      const cut = cutoff.getFullYear() + '-' + String(cutoff.getMonth() + 1).padStart(2, '0') + '-' + String(cutoff.getDate()).padStart(2, '0');
+      const days = [];
+      for (let i = 29; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const dayRows = headline.filter(t => t.savedAt === key);
+        days.push(avgOf(dayRows, 'overall'));
+      }
+      const maxBar = 10;
+      target.innerHTML = '<div class="k">Summary grade</div>' +
+        '<label class="closeafter"><input type="checkbox" class="gradeWeighted"' + (weighted ? ' checked' : '') + '> Weighted by T1/Corroborated</label>' +
+        '<div class="statline">Overall average: ' + (avgOf(headline, 'overall') == null ? '—' : avgOf(headline, 'overall')) + ' · ' + headline.length + ' trips</div>' +
+        TRIP_CATS.filter(pair => pair[0] !== 'overall').map(pair => '<div class="statline">' + esc(pair[1]) + ': ' + (avgOf(headline, pair[0]) == null ? '—' : avgOf(headline, pair[0])) + '</div>').join('') +
+        '<div class="statline">Top tags: ' + (top.length ? top.map(tag => esc(tag) + ' (' + tags[tag] + ')').join(', ') : 'none') + '</div>' +
+        '<div class="gradebars" aria-label="30-day overall trend">' + days.map(v => '<i style="height:' + (v == null ? 2 : Math.max(4, Math.round(v / maxBar * 42))) + 'px" title="' + (v == null ? '' : v) + '"></i>').join('') + '</div>' +
+        '<div class="statline">Best trip: ' + (best ? esc(tripPinTitle(best.pinId)) + ' · ' + esc(best.savedAt) + ' · ' + esc(String(best.overall)) : 'none') + '</div>' +
+        '<div class="statline">Worst trip: ' + (worst ? esc(tripPinTitle(worst.pinId)) + ' · ' + esc(worst.savedAt) + ' · ' + esc(String(worst.overall)) : 'none') + '</div>' +
+        (weighted ? '<div class="statline">Unverified T3 notes: ' + (avgOf(unverified, 'overall') == null ? '—' : avgOf(unverified, 'overall')) + ' · ' + unverified.length + ' trips</div>' : '');
+    }
+    const toggle = target.querySelector('.gradeWeighted, input[type=checkbox]');
+    if (toggle) toggle.addEventListener('change', () => {
+      if (toggle.checked) store.set(TRIP_WEIGHTED_KEY, '1');
+      else store.del(TRIP_WEIGHTED_KEY);
+      renderGradeCard(document.getElementById('statsGrade'));
+      renderGradeCard(document.getElementById('compareGrade'));
+    });
+  }
   function lockSheetScroll(on) {
     document.body.classList.toggle('sheetopen', !!on);
   }
@@ -2437,6 +2683,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         '<div class="muted small" id="statusDate" style="margin-top:5px">' + (statusDate(f) ? 'recorded ' + esc(statusDate(f)) : '') + '</div></div>' +
       '<div class="kv"><div class="k">source</div><a class="src small" target="_blank" rel="noopener noreferrer" href="' + esc(f.source_url) + '">' + esc(f.source_url) + '</a></div>' +
       notesMarkup() +
+      gradeMarkup() +
       '<div class="actions">' +
         '<button class="btn" type="button" id="btnCopyLoc">Copy Coords/Address</button>' +
         '<button class="btn" type="button" id="btnSharePin">Share Pin</button>' +
@@ -2491,6 +2738,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       copyWithFeedback(f.address + ' (' + coord + ')', 'copied address + coords');
     });
     bindNotes(f.id);
+    paintGradeBox(f.id);
     rememberSheetFocus();
     sheet.hidden = false;
     lockSheetScroll(true);
@@ -3108,6 +3356,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       '<div class="kv"><div class="k">location</div>' + place + '</div>' +
       '<div class="actions"><button class="btn" type="button" id="routeCardCopy">Copy</button>' + pin + '</div>' +
       notesMarkup() +
+      gradeMarkup() +
       '<label class="done donebox"><input type="checkbox" id="routeCardDone"' + (done ? ' checked' : '') + '> Done</label>' +
       '<label class="closeafter"><input type="checkbox" id="closeAfterDone"' + (store.get(CLOSE_AFTER_DONE_KEY) === '1' ? ' checked' : '') + '> Close after Done</label></div>');
     body.querySelector('#routeCardCopy').addEventListener('click', () => copyStop(s));
@@ -3116,6 +3365,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const back = body.querySelector('#routeCardBack');
     if (back) back.addEventListener('click', () => openClusterPicker(fromCluster));
     bindNotes('stop:' + day.date + ':' + s.n);
+    paintGradeBox('stop:' + day.date + ':' + s.n);
     const closeAfter = body.querySelector('#closeAfterDone');
     if (closeAfter) closeAfter.addEventListener('change', () => {
       if (closeAfter.checked) store.set(CLOSE_AFTER_DONE_KEY, '1');
@@ -4252,7 +4502,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       }
     });
     delete out['detour.traffic.tomtom'];
-    Object.keys(out).forEach(k => { if (k.indexOf('detourNotes:') === 0) delete out[k]; });
+    Object.keys(out).forEach(k => {
+      if (k.indexOf('detourNotes:') === 0 || k.indexOf('detourTrips:') === 0 || k.indexOf('detourTripDraft:') === 0 || k === 'detourTripWeighted') delete out[k];
+    });
     return out;
   }
   function makeBackup() {
@@ -4433,6 +4685,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         pills.appendChild(b);
       });
     }
+    renderGradeCard(document.getElementById('compareGrade'));
   }
   function daysOpen(iso) {
     const a = Date.parse(iso + 'T00:00:00Z');
@@ -4489,6 +4742,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       });
       regEl.appendChild(rb);
     }
+    renderGradeCard(document.getElementById('statsGrade'));
   }
   function searchHits(q) {
     q = String(q || '').trim().toLowerCase();

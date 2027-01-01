@@ -277,10 +277,19 @@
   .stop.skipped .num { border-style: dashed; color: #94a3b8; background: transparent; }
   .skipbadge, .picktag.skipped { border: 1px dashed #94a3b8; color: #cbd5e1; background: transparent; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
   .skipbox { margin-top: 10px; display: grid; gap: 8px; }
-  .skipreasons, .skipresults { display: flex; flex-wrap: wrap; gap: 6px; }
-  .skipresults { display: grid; }
-  .skipresults button { text-align: left; min-height: 40px; }
-  .skipbox input, .skipbox textarea { width: 100%; min-height: 40px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 10px; padding: 8px 10px; }
+  .skipreasons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .skipsearch { position: relative; }
+  .skipresults { display: grid; max-height: 240px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+  .skipresults[hidden] { display: none; }
+  .skipresults button, .skiphit { display: grid; gap: 2px; width: 100%; text-align: left; min-height: 44px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); }
+  .skipresults button[aria-selected="true"], .skiphit[aria-selected="true"] { background: var(--panel2); }
+  .hitname { font-weight: 600; }
+  .hitmeta { color: var(--muted); font-size: 12px; }
+  .skipstatus { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; color: var(--muted); }
+  .skipspin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: skipspin .7s linear infinite; }
+  @keyframes skipspin { to { transform: rotate(360deg); } }
+  .skipchip { display: inline-flex; align-items: center; min-height: 32px; border: 1px solid #6d28d9; color: #ddd6fe; border-radius: 999px; padding: 4px 10px; font-size: 12px; }
+  .skipbox input, .skipbox textarea { width: 100%; min-height: 44px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); border-radius: 10px; padding: 8px 10px; }
   .jumplink { display: inline-flex; align-items: center; min-height: 40px; }
   .maplibregl-ctrl-group button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
   .mapwrap .maplibregl-ctrl-bottom-right { bottom: 196px; z-index: 5; }
@@ -3697,7 +3706,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const optional = rec.reason === 'Traffic / Time' || rec.reason === 'Other';
       return '<div class="skipbox" id="skipBox"><span class="skipbadge">Skipped · ' + esc(rec.reason) + '</span>' +
         (rec.note ? '<div class="muted small">' + esc(rec.note) + '</div>' : '') +
-        (rec.redirectedToPinId ? '' : replacementSearchMarkup(optional)) +
+        (rec.redirectedToPinId ? '<div class="skipchip" id="replaceChip">Replacement pin added: ' + esc(pinName(rec.redirectedToPinId)) + '</div>' : replacementSearchMarkup(optional)) +
         '<button type="button" class="btn" id="btnUndoSkip">Undo skip</button></div>';
     }
     return '<div class="skipbox" id="skipBox"><button type="button" class="btn" id="btnSkipStop">Didn\'t Go / Skip</button><div id="skipReasons" hidden></div></div>';
@@ -3724,8 +3733,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   function replacementSearchMarkup(optional) {
     return (optional ? '<div class="k">Where did you go instead?</div>' : '') +
-      '<input id="skipSearch" type="search" maxlength="80" placeholder="address or business name" autocomplete="off">' +
-      '<div class="muted small">Search uses a public geocoder.</div><div class="skipresults" id="skipResults"></div>';
+      '<div class="skipsearch"><input id="skipSearch" type="search" maxlength="80" placeholder="address or business name" autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="skipResults" aria-expanded="false">' +
+      '<div class="skipresults" id="skipResults" role="listbox" hidden></div></div>' +
+      '<div class="muted small">Search uses a public geocoder.</div>';
   }
   function chooseSkipReason(id, reason, onChange) {
     const extra = document.getElementById('skipExtra');
@@ -3753,109 +3763,218 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (String(id).indexOf('custom:') === 0) store.del('detourCustomDone:' + String(id).slice(7));
     writeSkip(id, { reason: reason, note: String(note || '').slice(0, 80), skippedAt: localDateStr(), redirectedToPinId: redirectedToPinId || '' });
   }
-  function localReplacementHits(q, exceptId) {
+  function fuzzyTextMatch(blob, q) {
+    blob = String(blob || '').toLowerCase();
     q = String(q || '').trim().toLowerCase();
+    if (q.length < 2) return false;
+    if (blob.indexOf(q) >= 0) return true;
+    const compactBlob = blob.replace(/[^a-z0-9]+/g, '');
+    const compactQ = q.replace(/[^a-z0-9]+/g, '');
+    if (compactQ.length >= 2 && compactBlob.indexOf(compactQ) >= 0) return true;
+    return q.split(/\s+/).filter(Boolean).every(token => blob.indexOf(token) >= 0);
+  }
+  function skipOrigin(id) {
+    if (String(id).indexOf('stop:') !== 0) return { point: null, sendBias: false };
+    const parts = String(id).split(':');
+    const day = ROUTE_LEGS.find(d => d.date === parts[1]);
+    let stop = null;
+    if (day) day.legs.forEach(leg => leg.stops.forEach(s => { if (String(s.n) === parts[2]) stop = s; }));
+    if (!stop || stop.anchor) return { point: stop ? plotPoint(stop) : null, sendBias: false };
+    return { point: plotPoint(stop), sendBias: true };
+  }
+  function milesFrom(origin, lat, lng) {
+    if (!origin || !isFinite(lat) || !isFinite(lng)) return '';
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(lat - origin.lat);
+    const dLng = toRad(lng - origin.lng);
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(toRad(origin.lat)) * Math.cos(toRad(lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    const miles = 3958.8 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+    return (Math.round(miles * 10) / 10) + ' mi';
+  }
+  function localReplacementHits(q, exceptId) {
+    const origin = skipOrigin(exceptId).point;
     const hits = [];
     ROUTE_LEGS.forEach(day => {
       day.legs.forEach(leg => leg.stops.forEach(s => {
         if (s.anchor) return;
         const id = routeStopId(day, s);
         if (id === exceptId) return;
-        const blob = [s.label, s.address, day.label].join(' ').toLowerCase();
-        if (blob.indexOf(q) >= 0) hits.push({ id: id, name: niceLabel(s.label), kind: 'stop', lat: s.lat, lng: s.lng });
+        const blob = [s.label, s.address, day.label].join(' ');
+        if (fuzzyTextMatch(blob, q)) hits.push({ id: id, name: niceLabel(s.label), line2: [s.address || day.label, milesFrom(origin, s.lat, s.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: s.lat, lng: s.lng });
       }));
     });
     FAILURES_DATA.forEach(f => {
       if (!hasCoords(f.lat, f.lng)) return;
-      const blob = [f.id, f.title, f.address].join(' ').toLowerCase();
-      if (blob.indexOf(q) >= 0) hits.push({ id: f.id, name: f.title, kind: 'pin', lat: f.lat, lng: f.lng });
+      const blob = [f.id, f.title, f.address].join(' ');
+      if (fuzzyTextMatch(blob, q)) hits.push({ id: f.id, name: f.title, line2: [f.address || 'Texas', milesFrom(origin, f.lat, f.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: f.lat, lng: f.lng });
     });
     readCustomPins().forEach(p => {
       const id = 'custom:' + p.id;
       if (id === exceptId) return;
-      if (String(p.name || '').toLowerCase().indexOf(q) >= 0) hits.push({ id: id, name: p.name, kind: 'personal', lat: p.lat, lng: p.lng });
+      if (fuzzyTextMatch(p.name, q)) hits.push({ id: id, name: p.name, line2: ['personal pin', milesFrom(origin, p.lat, p.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: p.lat, lng: p.lng });
     });
     return hits.slice(0, 8);
   }
+  function dedupeHits(hits) {
+    const out = [];
+    hits.forEach(hit => {
+      const dup = out.some(prev => String(prev.name || '').toLowerCase() === String(hit.name || '').toLowerCase() && Math.abs(prev.lat - hit.lat) < 0.002 && Math.abs(prev.lng - hit.lng) < 0.002);
+      if (!dup) out.push(hit);
+    });
+    return out;
+  }
   let skipSearchTimer = 0;
   let skipSearchSeq = 0;
+  let skipSearchAbort = null;
+  let skipSearchHits = [];
+  let skipSearchIndex = -1;
   function bindSkipSearch(id, onChange) {
     const input = document.getElementById('skipSearch');
     if (!input) return;
+    input.addEventListener('focus', () => {
+      try { input.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) { input.scrollIntoView(); }
+    });
     input.addEventListener('input', () => {
       clearTimeout(skipSearchTimer);
-      skipSearchTimer = setTimeout(() => runSkipSearch(id, input.value, onChange), 400);
+      skipSearchTimer = setTimeout(() => runSkipSearch(id, input.value, onChange), 280);
+    });
+    input.addEventListener('keydown', ev => {
+      const box = document.getElementById('skipResults');
+      if (ev.key === 'Escape') {
+        if (box) box.hidden = true;
+        input.setAttribute('aria-expanded', 'false');
+        return;
+      }
+      if (!skipSearchHits.length) return;
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+        ev.preventDefault();
+        skipSearchIndex = ev.key === 'ArrowDown' ? Math.min(skipSearchHits.length - 1, skipSearchIndex + 1) : Math.max(0, skipSearchIndex - 1);
+        paintSkipActive();
+      } else if (ev.key === 'Enter') {
+        ev.preventDefault();
+        const hit = skipSearchHits[skipSearchIndex >= 0 ? skipSearchIndex : 0];
+        if (hit) chooseSkipHit(id, hit, onChange);
+      }
     });
   }
-  async function geocodeTexas(q) {
+  function paintSkipActive() {
+    const box = document.getElementById('skipResults');
+    if (!box) return;
+    box.querySelectorAll('[data-hit]').forEach(btn => btn.setAttribute('aria-selected', String(Number(btn.dataset.hit) === skipSearchIndex)));
+  }
+  function renderSkipHits(hits, status) {
+    const box = document.getElementById('skipResults');
+    const input = document.getElementById('skipSearch');
+    if (!box) return;
+    box.hidden = false;
+    if (input) input.setAttribute('aria-expanded', 'true');
+    if (status === 'searching') {
+      box.innerHTML = '<div class="skipstatus"><span class="skipspin" aria-hidden="true"></span>Searching…</div>';
+      return;
+    }
+    if (status === 'error') {
+      box.innerHTML = '<div class="skipstatus">Search unavailable — try again</div>';
+      return;
+    }
+    if (!hits.length) {
+      box.innerHTML = '<div class="skipstatus">No matches found</div>';
+      return;
+    }
+    box.innerHTML = hits.map((hit, i) => '<button type="button" class="skiphit" role="option" data-hit="' + i + '" aria-selected="false"><span class="hitname">' + esc(hit.name) + '</span><span class="hitmeta">' + esc(hit.line2 || '') + '</span></button>').join('');
+  }
+  function chooseSkipHit(id, hit, onChange) {
+    const rec = readSkip(id) || { reason: 'Changed route to other pin', note: '' };
+    if (hit.kind === 'local') {
+      applySkip(id, rec.reason || 'Changed route to other pin', rec.note || '', hit.id);
+    } else {
+      const pin = { id: 'p' + Date.now().toString(36), name: String(hit.name || 'Replacement').slice(0, 80), lat: hit.lat, lng: hit.lng };
+      const rows = readCustomPins();
+      rows.push(pin);
+      writeCustomPins(rows);
+      applySkip(id, rec.reason || 'Changed route to other pin', rec.note || '', 'custom:' + pin.id);
+      if (mapView.sync) mapView.sync();
+    }
+    if (onChange) onChange();
+  }
+  async function geocodeTexas(q, origin, signal) {
     const key = (store.get('detour.traffic.tomtom') || '').trim();
-    const out = [];
+    const bias = origin && origin.sendBias && origin.point ? '&lat=' + encodeURIComponent(origin.point.lat) + '&lon=' + encodeURIComponent(origin.point.lng) : '';
     async function readJson(url) {
-      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      const res = await fetch(url, { headers: { Accept: 'application/json' }, signal: signal });
       if (!res.ok) throw new Error('geocode failed');
       return res.json();
     }
-    try {
-      if (key) {
-        const data = await readJson('https://api.tomtom.com/search/2/search/' + encodeURIComponent(q) + '.json?key=' + encodeURIComponent(key) + '&countrySet=US&limit=6');
+    const out = [];
+    if (key) {
+      try {
+        const data = await readJson('https://api.tomtom.com/search/2/search/' + encodeURIComponent(q) + '.json?key=' + encodeURIComponent(key) + '&typeahead=true&countrySet=US&limit=6&topLeft=36.50,-106.65&btmRight=25.84,-93.51' + bias);
         (data.results || []).forEach(r => {
           const lat = r.position && r.position.lat;
           const lng = r.position && r.position.lon;
-          if (inTexasBox(lat, lng)) out.push({ name: (r.poi && r.poi.name) || (r.address && r.address.freeformAddress) || q, lat: lat, lng: lng, kind: 'geo' });
+          if (!inTexasBox(lat, lng)) return;
+          const addr = r.address || {};
+          const line2 = [addr.municipalitySubdivision || addr.municipality, addr.countrySubdivision, addr.postalCode, milesFrom(origin && origin.point, lat, lng)].filter(Boolean).join(', ');
+          out.push({ name: (r.poi && r.poi.name) || addr.freeformAddress || addr.streetName || q, line2: line2, lat: lat, lng: lng, kind: 'geo' });
         });
         return out;
+      } catch (e) {
+        if (e && e.name === 'AbortError') throw e;
       }
-      const photon = await readJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&bbox=-106.65,25.84,-93.51,36.50');
-      (photon.features || []).forEach(f => {
-        const lng = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
-        const lat = f.geometry && f.geometry.coordinates && f.geometry.coordinates[1];
-        if (inTexasBox(lat, lng)) out.push({ name: (f.properties && (f.properties.name || f.properties.street)) || q, lat: lat, lng: lng, kind: 'geo' });
-      });
-      if (out.length) return out;
-    } catch (e) {}
-    try {
-      const rows = await readJson('https://nominatim.openstreetmap.org/search?format=jsonv2&q=' + encodeURIComponent(q) + '&countrycodes=us&viewbox=-106.65,36.50,-93.51,25.84&bounded=1&limit=6');
-      (rows || []).forEach(r => {
-        if (inTexasBox(r.lat, r.lon)) out.push({ name: r.display_name || q, lat: Number(r.lat), lng: Number(r.lon), kind: 'geo' });
-      });
-    } catch (e) {}
+    }
+    const photon = await readJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&bbox=-106.65,25.84,-93.51,36.50' + bias);
+    (photon.features || []).forEach(f => {
+      const lng = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
+      const lat = f.geometry && f.geometry.coordinates && f.geometry.coordinates[1];
+      if (!inTexasBox(lat, lng)) return;
+      const p = f.properties || {};
+      const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+      const line2 = [p.district || p.city, p.state, p.postcode, milesFrom(origin && origin.point, lat, lng)].filter(Boolean).join(', ');
+      out.push({ name: p.name || street || q, line2: line2, lat: lat, lng: lng, kind: 'geo' });
+    });
     return out;
   }
   async function runSkipSearch(id, q, onChange) {
     const box = document.getElementById('skipResults');
     if (!box) return;
     q = String(q || '').trim();
-    const local = q.length >= 1 ? localReplacementHits(q, id) : [];
-    box.innerHTML = local.map((hit, i) => '<button type="button" class="btn" data-local-hit="' + i + '">' + esc(hit.name) + '</button>').join('');
-    box.querySelectorAll('[data-local-hit]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const hit = local[Number(btn.dataset.localHit)];
-        const rec = readSkip(id) || { reason: 'Changed route to other pin', note: '', skippedAt: localDateStr() };
-        applySkip(id, rec.reason || 'Changed route to other pin', rec.note || '', hit.id);
-        if (onChange) onChange();
-      });
+    if (q.length < 2) {
+      box.hidden = true;
+      skipSearchHits = [];
+      return;
+    }
+    const local = localReplacementHits(q, id);
+    skipSearchHits = local;
+    skipSearchIndex = local.length ? 0 : -1;
+    renderSkipHits(local);
+    const searching = document.getElementById('skipResults');
+    if (searching) searching.insertAdjacentHTML('beforeend', '<div class="skipstatus"><span class="skipspin" aria-hidden="true"></span>Searching…</div>');
+    document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
+      btn.addEventListener('click', () => chooseSkipHit(id, skipSearchHits[Number(btn.dataset.hit)], onChange));
     });
-    if (q.length < 3) return;
+    if (skipSearchAbort) skipSearchAbort.abort();
+    skipSearchAbort = new AbortController();
     const seq = ++skipSearchSeq;
-    const geo = await geocodeTexas(q);
-    if (seq !== skipSearchSeq || !document.getElementById('skipResults')) return;
-    geo.forEach((hit, i) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'btn';
-      b.textContent = hit.name;
-      b.addEventListener('click', () => {
-        const pin = { id: 'p' + Date.now().toString(36), name: String(hit.name || q).slice(0, 80), lat: hit.lat, lng: hit.lng };
-        const rows = readCustomPins();
-        rows.push(pin);
-        writeCustomPins(rows);
-        const rec = readSkip(id) || { reason: 'Changed route to other pin', note: '' };
-        applySkip(id, rec.reason || 'Changed route to other pin', rec.note || '', 'custom:' + pin.id);
-        if (mapView.sync) mapView.sync();
-        if (onChange) onChange();
+    const origin = skipOrigin(id);
+    try {
+      const geo = await geocodeTexas(q, origin, skipSearchAbort.signal);
+      if (seq !== skipSearchSeq || !document.getElementById('skipResults')) return;
+      skipSearchHits = dedupeHits(local.concat(geo));
+      skipSearchIndex = skipSearchHits.length ? 0 : -1;
+      renderSkipHits(skipSearchHits);
+      document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
+        btn.addEventListener('click', () => chooseSkipHit(id, skipSearchHits[Number(btn.dataset.hit)], onChange));
       });
-      box.appendChild(b);
-    });
+      paintSkipActive();
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (seq !== skipSearchSeq) return;
+      if (local.length) {
+        renderSkipHits(local);
+        document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
+          btn.addEventListener('click', () => chooseSkipHit(id, skipSearchHits[Number(btn.dataset.hit)], onChange));
+        });
+      } else renderSkipHits([], 'error');
+    }
   }
   function openCustomPin(pinId) {
     const pin = readCustomPins().find(p => p.id === pinId);

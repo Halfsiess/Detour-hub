@@ -29,6 +29,7 @@
   .tabs button[aria-selected="true"] { background: var(--panel2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
   main { padding: 10px 12px 28px; max-width: 1100px; margin: 0 auto; }
   .tabpane[hidden] { display: none; }
+  #tabRoute, #statsBox, #compareBar, .leg { contain: layout paint; }
   .chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip { flex: 0 0 auto; border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 999px; padding: 8px 14px; cursor: pointer; min-height: 40px; }
@@ -180,7 +181,7 @@
     .actions { grid-template-columns: 1fr; }
     .statussel { grid-template-columns: 1fr; }
   }
-  .nextbar { position: relative; z-index: 25; display: flex; align-items: center; gap: 6px; margin: -10px -12px 10px; padding: 8px 12px; background: rgba(11,15,20,.97); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  .nextbar { position: relative; z-index: 25; display: flex; align-items: center; gap: 6px; margin: -10px -12px 10px; padding: 8px 12px; background: #0b0f14; border-bottom: 1px solid var(--line); }
   .nextbar .nexttext { flex: 1 1 auto; min-width: 0; font-weight: 650; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .nextbar .nextactions { display: flex; gap: 5px; flex: 0 0 auto; }
   .nextbar .btn { padding: 6px 10px; min-height: 38px; font-size: 13px; }
@@ -305,7 +306,7 @@
   @media (max-width: 520px) {
     .mapwrap .maplibregl-ctrl-bottom-right { bottom: 228px; }
   }
-  .timeline { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; background: rgba(8,12,18,.74); backdrop-filter: blur(8px); border: 1px solid rgba(148,163,184,.28); border-radius: 12px; padding: 8px 10px 9px; }
+  .timeline { position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6; background: rgba(8,12,18,.94); border: 1px solid rgba(148,163,184,.28); border-radius: 12px; padding: 8px 10px 9px; }
   .timeline .trow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .timeline button { border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 9px; min-height: 36px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
   .timeline button[aria-pressed="true"] { background: #e6edf3; color: #0b0f14; border-color: #e6edf3; font-weight: 700; }
@@ -1879,11 +1880,56 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
   // ---------- storage (safe when localStorage is blocked) ----------
   const mem = {};
+  const pendingWrites = {};
+  let writeTimer = 0;
+  let gradeVersion = 0;
+  function gradeKeyTouches(k) {
+    k = String(k || '');
+    return k.indexOf('detourNotes:') === 0 || k.indexOf('detourTripComment:') === 0 || k.indexOf('detourSkip:') === 0 || k.indexOf('detour.done.') === 0 || k.indexOf('detourCustomDone:') === 0 || k === 'detourCustomPins' || k === 'detour.retests' || k.indexOf('detour.status.') === 0;
+  }
+  function bumpGrade(k) {
+    if (gradeKeyTouches(k)) gradeVersion++;
+  }
+  function flushStore() {
+    clearTimeout(writeTimer);
+    writeTimer = 0;
+    Object.keys(pendingWrites).forEach(k => {
+      const v = pendingWrites[k];
+      delete pendingWrites[k];
+      try {
+        if (v === null) window.localStorage.removeItem(k);
+        else window.localStorage.setItem(k, v);
+      } catch (e) {}
+    });
+  }
+  function scheduleStoreFlush() {
+    flushStore();
+  }
   const store = {
-    get(k) { try { const v = window.localStorage.getItem(k); return v === null ? (k in mem ? mem[k] : null) : v; } catch (e) { return k in mem ? mem[k] : null; } },
-    set(k, v) { mem[k] = String(v); try { window.localStorage.setItem(k, String(v)); return true; } catch (e) { return false; } },
-    del(k) { delete mem[k]; try { window.localStorage.removeItem(k); } catch (e) {} }
+    get(k) {
+      if (Object.prototype.hasOwnProperty.call(pendingWrites, k)) return pendingWrites[k];
+      try {
+        const v = window.localStorage.getItem(k);
+        if (v !== null) { mem[k] = v; return v; }
+      } catch (e) {}
+      return k in mem ? mem[k] : null;
+    },
+    set(k, v) {
+      mem[k] = String(v);
+      pendingWrites[k] = String(v);
+      bumpGrade(k);
+      scheduleStoreFlush();
+      return true;
+    },
+    del(k) {
+      delete mem[k];
+      pendingWrites[k] = null;
+      bumpGrade(k);
+      scheduleStoreFlush();
+    }
   };
+  window.addEventListener('pagehide', flushStore);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushStore(); });
 
   // ---------- clipboard with fallback ----------
   function fallbackCopy(text) {
@@ -2011,17 +2057,23 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const notes = typeof e.notes === 'string' ? e.notes.slice(0, 200) : '';
     return { det_id: e.det_id, date: date, version: version, result: result, notes: notes, build: version, status: result };
   }
+  let retestCache = null;
+  let retestCacheRaw = null;
   function readRetests() {
     if (snapshotRetests) return snapshotRetests.map(normalizeRetest).filter(Boolean);
+    const raw = store.get(RETEST_KEY) || '';
+    if (retestCache && retestCacheRaw === raw) return retestCache;
     try {
-      const raw = store.get(RETEST_KEY);
       const arr = raw ? JSON.parse(raw) : [];
-      if (!Array.isArray(arr)) return [];
-      return arr.map(normalizeRetest).filter(Boolean);
-    } catch (e) { return []; }
+      retestCache = Array.isArray(arr) ? arr.map(normalizeRetest).filter(Boolean) : [];
+    } catch (e) { retestCache = []; }
+    retestCacheRaw = raw;
+    return retestCache;
   }
   function writeRetests(rows) {
     if (snapshotRetests) return;
+    retestCache = null;
+    retestCacheRaw = null;
     store.set(RETEST_KEY, JSON.stringify(rows.map(e => ({ det_id: e.det_id, date: e.date, version: e.version, result: e.result, notes: e.notes || '' }))));
   }
   function versionRank(version) {
@@ -2116,14 +2168,49 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   const tabBtnRoute = document.getElementById('tabBtnRoute');
   const tabMap = document.getElementById('tabMap');
   const tabRoute = document.getElementById('tabRoute');
+  function statsOpen() {
+    const btn = document.getElementById('btnStats');
+    return !!(btn && btn.getAttribute('aria-pressed') === 'true');
+  }
+  function mapWorkPaused() {
+    return tabRoute && !tabRoute.hidden || statsOpen() || compareOn;
+  }
+  let mapDirty = false;
+  let mapApplyTimer = 0;
+  function flushMapWork() {
+    clearTimeout(mapApplyTimer);
+    mapApplyTimer = 0;
+    if (!mapView.ready) { mapDirty = true; return; }
+    mapDirty = false;
+    if (mapView.resumeVisible) mapView.resumeVisible();
+    if (mapView.sync) mapView.sync();
+  }
+  function scheduleMapWork() {
+    if (mapWorkPaused() || (tabMap && tabMap.hidden)) {
+      mapDirty = true;
+      return;
+    }
+    clearTimeout(mapApplyTimer);
+    mapApplyTimer = setTimeout(() => {
+      requestAnimationFrame(() => flushMapWork());
+    }, 60);
+  }
   function showTab(which) {
     const map = which === 'map';
     tabMap.hidden = !map; tabRoute.hidden = map;
     tabBtnMap.setAttribute('aria-selected', String(map));
     tabBtnRoute.setAttribute('aria-selected', String(!map));
     store.set('detour.tab', which);
-    if (map && mapView.ready) { mapView.resize(); if (mapView.sync) mapView.sync(); }
-    if (!map && typeof updateStickyOffsets === 'function') updateStickyOffsets();
+    if (!map) {
+      mapDirty = true;
+      if (mapView.pauseHidden) mapView.pauseHidden();
+      if (typeof updateStickyOffsets === 'function') updateStickyOffsets();
+      return;
+    }
+    if (mapView.ready) {
+      mapView.resize();
+      flushMapWork();
+    }
   }
   tabBtnMap.addEventListener('click', () => showTab('map'));
   tabBtnRoute.addEventListener('click', () => showTab('route'));
@@ -2286,7 +2373,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function applyTimeline() {
     syncTimelineUi();
     renderPinList();
-    if (mapView.applyFilter) mapView.applyFilter();
+    scheduleMapWork();
   }
   function stopPlay() {
     if (playTimer) { clearInterval(playTimer); playTimer = null; }
@@ -2348,6 +2435,17 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   }
   function renderChips() {
     const box = document.getElementById('chips');
+    if (box.children.length === FILTERS.length) {
+      FILTERS.forEach(([k]) => {
+        const b = box.querySelector('[data-filter="' + k + '"]');
+        if (!b) return;
+        b.setAttribute('aria-pressed', String(filter === k));
+        const n = b.querySelector('.n');
+        if (n) n.textContent = String(PINNABLE.filter(f => matches(f, k)).length);
+      });
+      renderTierChips();
+      return;
+    }
     box.innerHTML = '';
     FILTERS.forEach(([k, label]) => {
       const n = PINNABLE.filter(f => matches(f, k)).length;
@@ -2355,7 +2453,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.type = 'button'; b.className = 'chip'; b.dataset.filter = k;
       b.setAttribute('aria-pressed', String(filter === k));
       b.innerHTML = esc(label) + '<span class="n">' + n + '</span>';
-      b.addEventListener('click', () => { filter = k; renderChips(); renderPinList(); updateCountPill(); mapView.applyFilter(); });
+      b.addEventListener('click', () => { filter = k; renderChips(); renderPinList(); updateCountPill(); scheduleMapWork(); });
       box.appendChild(b);
     });
     renderTierChips();
@@ -2363,6 +2461,16 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function renderTierChips() {
     const box = document.getElementById('tierChips');
     if (!box) return;
+    if (box.children.length === TIER_FILTERS.length) {
+      TIER_FILTERS.forEach(([k]) => {
+        const b = box.querySelector('[data-tier="' + k + '"]');
+        if (!b) return;
+        b.setAttribute('aria-pressed', String(!!tierOn[k]));
+        const n = b.querySelector('.n');
+        if (n) n.textContent = String(PINNABLE.filter(f => tierOf(f) === k).length);
+      });
+      return;
+    }
     box.innerHTML = '';
     TIER_FILTERS.forEach(([k, label]) => {
       const n = PINNABLE.filter(f => tierOf(f) === k).length;
@@ -2377,7 +2485,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         renderTierChips();
         renderPinList();
         updateCountPill();
-        mapView.applyFilter();
+        scheduleMapWork();
       });
       box.appendChild(b);
     });
@@ -2648,8 +2756,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (String(id).indexOf('stop:') === 0 || String(id).indexOf('custom:') === 0) return true;
     return tripPinConfirmed(id);
   }
+  let gradeCache = null;
+  let gradeCacheKey = '';
   function routeRecap(day) {
     day = day || selectedRouteDay();
+    const cacheKey = gradeVersion + ':' + (day && day.date) + ':' + currentDay;
+    if (gradeCache && gradeCacheKey === cacheKey) return gradeCache;
     const rows = [];
     const scoredIds = {};
     if (!day) return rows;
@@ -2689,10 +2801,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         rows.push({ id: id, title: title, status: 'Pending', text: text, na: true, confirmed: true, scoreId: id });
       }
     }));
-    return rows.map(row => {
+    const scored = rows.map(row => {
       if (row.na) return Object.assign(row, { overall: null, stationary: null, lowSpeed: null, highSpeed: null, destination: null, chips: {} });
       return Object.assign(row, scorePinText(row.text));
     });
+    gradeCache = scored;
+    gradeCacheKey = cacheKey;
+    return scored;
   }
   function visitedPins(day) {
     return routeRecap(day).filter(row => !row.na && row.status !== 'Pending' && (row.status === 'Done' || row.status === 'Skipped' || row.replacement));
@@ -2990,7 +3105,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         const idx = all.findIndex(e => e.det_id === target.det_id && e.date === target.date && e.version === target.version && e.result === target.result && (e.notes || '') === (target.notes || ''));
         if (idx >= 0) { all.splice(idx, 1); writeRetests(all); }
         openSheet(f);
-        renderChips(); renderPinList(); mapView.applyFilter(); renderCompare(); renderStats();
+        renderChips(); renderPinList(); scheduleMapWork(); renderCompare(); renderStats();
       }));
     }
     paintHistory();
@@ -3012,7 +3127,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const notes = (document.getElementById('retestNotes') || {}).value || '';
       recordRetest(f.id, build, v, notes, date);
       openSheet(f);
-      renderChips(); renderPinList(); updateCountPill(); mapView.applyFilter();
+      renderChips(); renderPinList(); updateCountPill(); scheduleMapWork();
       if (typeof renderCompare === 'function') renderCompare();
       if (typeof renderStats === 'function') renderStats();
       toast('saved: ' + (v === 'could_not_reproduce' ? 'Could Not Reproduce' : (STATUS_LABEL[v] || v)) + ' · ' + build);
@@ -3611,7 +3726,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.addEventListener('click', () => {
         mapDay = o.date;
         renderMapDays();
-        if (mapView.sync) mapView.sync(true);
+        scheduleMapWork();
       });
       bar.appendChild(b);
     });
@@ -3649,24 +3764,37 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     lat = Number(lat); lng = Number(lng);
     return isFinite(lat) && isFinite(lng) && lng >= -106.65 && lng <= -93.51 && lat >= 25.84 && lat <= 36.50;
   }
+  const skipCache = {};
   function readSkip(id) {
+    const rawText = store.get(skipKey(id)) || '';
+    const cached = skipCache[id];
+    if (cached && cached.raw === rawText) return cached.rec;
     try {
-      const raw = JSON.parse(store.get(skipKey(id)) || 'null');
-      if (!raw || typeof raw !== 'object' || SKIP_REASONS.indexOf(raw.reason) < 0) return null;
-      return {
+      const raw = JSON.parse(rawText || 'null');
+      if (!raw || typeof raw !== 'object' || SKIP_REASONS.indexOf(raw.reason) < 0) {
+        skipCache[id] = { raw: rawText, rec: null };
+        return null;
+      }
+      const rec = {
         reason: raw.reason,
         note: typeof raw.note === 'string' ? raw.note.slice(0, 80) : '',
         skippedAt: typeof raw.skippedAt === 'string' ? raw.skippedAt : '',
         redirectedToPinId: typeof raw.redirectedToPinId === 'string' ? raw.redirectedToPinId : ''
       };
-    } catch (e) { return null; }
+      skipCache[id] = { raw: rawText, rec: rec };
+      return rec;
+    } catch (e) {
+      skipCache[id] = { raw: rawText, rec: null };
+      return null;
+    }
   }
   function writeSkip(id, rec) {
     const out = { reason: rec.reason, note: rec.note || '', skippedAt: rec.skippedAt || localDateStr() };
     if (rec.redirectedToPinId) out.redirectedToPinId = rec.redirectedToPinId;
+    delete skipCache[id];
     store.set(skipKey(id), JSON.stringify(out));
   }
-  function clearSkip(id) { store.del(skipKey(id)); }
+  function clearSkip(id) { delete skipCache[id]; store.del(skipKey(id)); }
   function stopSkipped(day, s) { return !!readSkip(routeStopId(day, s)); }
   function replacementStillThere(id) {
     if (!id) return false;
@@ -3682,13 +3810,23 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function completedStopCount(stops, day) {
     return stops.filter(s => stopDone(day, s) || stopReplacementDone(day, s)).length;
   }
+  let customPinCache = null;
+  let customPinRaw = null;
   function readCustomPins() {
+    const raw = store.get(CUSTOM_PINS_KEY) || '';
+    if (customPinCache && customPinRaw === raw) return customPinCache;
     try {
-      const rows = JSON.parse(store.get(CUSTOM_PINS_KEY) || '[]');
-      return Array.isArray(rows) ? rows.filter(p => p && p.id && inTexasBox(p.lat, p.lng)) : [];
-    } catch (e) { return []; }
+      const rows = JSON.parse(raw || '[]');
+      customPinCache = Array.isArray(rows) ? rows.filter(p => p && p.id && inTexasBox(p.lat, p.lng)) : [];
+    } catch (e) { customPinCache = []; }
+    customPinRaw = raw;
+    return customPinCache;
   }
-  function writeCustomPins(rows) { store.set(CUSTOM_PINS_KEY, JSON.stringify(rows)); }
+  function writeCustomPins(rows) {
+    customPinCache = null;
+    customPinRaw = null;
+    store.set(CUSTOM_PINS_KEY, JSON.stringify(rows));
+  }
   function allSkipIds() {
     const keys = {};
     Object.keys(mem).forEach(k => { keys[k] = true; });
@@ -4316,27 +4454,49 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }
 
     function syncRouteMarkers() {
-      clearRouteMarkers();
       const day = mapSelectedDay();
-      if (!day) return;
-      day.legs.forEach(leg => {
-        leg.stops.forEach(s => {
-          const p = plotPoint(s);
-          if (!p) return;
-          const done = stopDone(day, s);
-          const skipped = stopSkipped(day, s);
-          const el = markerEl('route', String(s.n), done);
-          if (skipped) el.classList.add('skipped');
-          el.addEventListener('click', ev => {
-            ev.stopPropagation();
-            openRouteCard({ kind: 'route', day: day, leg: leg, s: s, lat: p.lat, lng: p.lng });
+      const keep = {};
+      if (day) {
+        day.legs.forEach(leg => {
+          leg.stops.forEach(s => {
+            const p = plotPoint(s);
+            if (!p) return;
+            const key = day.date + ':' + s.n;
+            keep[key] = true;
+            const done = stopDone(day, s);
+            const skipped = stopSkipped(day, s);
+            let marker = routeMarkers.find(m => m._key === key);
+            if (!marker) {
+              const el = markerEl('route', String(s.n), done);
+              el.addEventListener('click', ev => {
+                ev.stopPropagation();
+                const live = marker._day;
+                const stop = marker._stop;
+                const pt = plotPoint(stop);
+                if (!live || !stop || !pt) return;
+                const liveLeg = live.legs.find(item => item.stops.indexOf(stop) >= 0) || leg;
+                openRouteCard({ kind: 'route', day: live, leg: liveLeg, s: stop, lat: pt.lat, lng: pt.lng });
+              });
+              marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(map);
+              marker._key = key;
+              marker._el = el;
+              routeMarkers.push(marker);
+            }
+            marker._stop = s;
+            marker._day = day;
+            marker.setLngLat([p.lng, p.lat]);
+            marker._el.classList.toggle('done', !!done);
+            marker._el.classList.toggle('skipped', !!skipped);
+            marker._el.dataset.skipped = skipped ? '1' : '0';
           });
-          const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([p.lng, p.lat]).addTo(map);
-          marker._stop = s;
-          marker._el = el;
-          routeMarkers.push(marker);
         });
-      });
+      }
+      for (let i = routeMarkers.length - 1; i >= 0; i--) {
+        if (!keep[routeMarkers[i]._key]) {
+          routeMarkers[i].remove();
+          routeMarkers.splice(i, 1);
+        }
+      }
     }
 
     const clusterRings = [];
@@ -4381,20 +4541,41 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         '</svg>';
     }
     function syncClusterRings() {
-      clearMarkers(clusterRings);
-      if (!map.getLayer('failure-clusters') || spiderOpen) return;
+      if (!map.getLayer('failure-clusters') || spiderOpen) {
+        clearMarkers(clusterRings);
+        return;
+      }
       const seen = {};
       map.queryRenderedFeatures({ layers: ['failure-clusters'] }).forEach(f => {
-        const id = f.properties.cluster_id;
+        const id = String(f.properties.cluster_id);
         if (seen[id]) return;
         seen[id] = true;
-        const el = document.createElement('div');
-        el.innerHTML = ringSvg(Number(f.properties.critical) || 0, Number(f.properties.minor) || 0);
-        if (Number(f.properties.regression) > 0) el.classList.add('regbadge');
-        el.style.pointerEvents = 'none';
-        const marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(f.geometry.coordinates).addTo(map);
-        clusterRings.push(marker);
+        let marker = clusterRings.find(m => m._clusterId === id);
+        const critical = Number(f.properties.critical) || 0;
+        const minor = Number(f.properties.minor) || 0;
+        const regression = Number(f.properties.regression) > 0;
+        if (!marker) {
+          const el = document.createElement('div');
+          el.style.pointerEvents = 'none';
+          marker = new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat(f.geometry.coordinates).addTo(map);
+          marker._clusterId = id;
+          marker._el = el;
+          clusterRings.push(marker);
+        }
+        const stamp = critical + ':' + minor + ':' + (regression ? 1 : 0);
+        if (marker._stamp !== stamp) {
+          marker._el.innerHTML = ringSvg(critical, minor);
+          marker._el.classList.toggle('regbadge', regression);
+          marker._stamp = stamp;
+        }
+        marker.setLngLat(f.geometry.coordinates);
       });
+      for (let i = clusterRings.length - 1; i >= 0; i--) {
+        if (!seen[clusterRings[i]._clusterId]) {
+          clusterRings[i].remove();
+          clusterRings.splice(i, 1);
+        }
+      }
     }
     function clearSpider() {
       spiderOpen = false;
@@ -4763,8 +4944,32 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       map.easeTo({ center: [-98.5, 31.0], zoom: Math.max(5.8, map.getMinZoom()), pitch: 0, bearing: 0, duration: 700, padding: pad });
     }
 
+    mapView.pauseHidden = function () {
+      if (map) map.stop();
+      if (mini.map) mini.map.stop();
+      if (!tabMap || !tabMap.hidden) return;
+      setTrafficVisible(false);
+      setHeatmapVisible(false);
+    };
+    mapView.resumeVisible = function () {
+      if (!map || (tabMap && tabMap.hidden)) return;
+      setHeatmapVisible(heatmapOn);
+      if (trafficOn) {
+        const key = trafficKey();
+        if (key) ensureTrafficLayer(key);
+        else setTrafficVisible(false);
+      } else {
+        setTrafficVisible(false);
+      }
+      setTrafficChip(trafficOn);
+    };
     mapView.sync = function () {
       if (!map) return;
+      if (mapWorkPaused() || (tabMap && tabMap.hidden)) {
+        mapDirty = true;
+        if (mini.map) ensurePersonalPinLayers(mini.map);
+        return;
+      }
       syncRouteMarkers();
       if (!map.isStyleLoaded()) {
         map.once('idle', () => { if (mapView.sync) mapView.sync(); });
@@ -4779,6 +4984,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       map.flyTo({ center: clampLngLat(lng, lat), zoom: Math.max(map.getZoom(), 14.2), duration: 700 });
     };
     mapView.applyFilter = function () {
+      if (mapWorkPaused() || (tabMap && tabMap.hidden)) {
+        mapDirty = true;
+        updateCountPill();
+        return;
+      }
       syncFailureMarkers();
       if (mapView.sync) mapView.sync();
     };
@@ -4995,7 +5205,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (heatBtn) heatBtn.addEventListener('click', () => {
       heatmapOn = !heatmapOn;
       setHeatmapChip(heatmapOn);
-      if (map.isStyleLoaded()) ensureFailureLayers();
+      if (map.isStyleLoaded() && !map.getLayer('failure-heatmap')) ensureFailureLayers();
       setHeatmapVisible(heatmapOn);
     });
     document.getElementById('btnResetView').addEventListener('click', resetView);
@@ -5070,7 +5280,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       b.type = 'button'; b.className = 'chip';
       b.setAttribute('aria-pressed', String(d.date === currentDay));
       b.textContent = d.label + (d.date === todayStr() ? ' · today' : '');
-      b.addEventListener('click', () => { currentDay = d.date; renderDaybar(); renderDay(); });
+      b.addEventListener('click', () => { currentDay = d.date; renderDaybar(); renderDay(); scheduleMapWork(); });
       bar.appendChild(b);
     });
   }
@@ -5236,12 +5446,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       box.appendChild(card);
     });
     renderNext();
-    if (mapView.sync) mapView.sync();
+    scheduleMapWork();
     maybeShowRouteSummary(day);
   }
   function updateProgress(day) {
     renderNext();
-    if (mapView.sync) mapView.sync();
+    scheduleMapWork();
     const all = day.legs.reduce((a, l) => a.concat(l.stops), []);
     const doneN = completedStopCount(all, day);
     const head = document.getElementById('dayhead');
@@ -5353,6 +5563,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
   // ---------- backup export / import ----------
   function collectState() {
+    flushStore();
     const out = {};
     Object.keys(mem).forEach(k => { if (k.indexOf('detour.') === 0) out[k] = mem[k]; });
     try {
@@ -5548,7 +5759,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         b.className = 'chip';
         b.setAttribute('aria-pressed', String(compareFilter === pair[0]));
         b.textContent = pair[1];
-        b.addEventListener('click', () => { compareFilter = pair[0]; renderCompare(); renderPinList(); mapView.applyFilter(); });
+        b.addEventListener('click', () => { compareFilter = pair[0]; renderCompare(); renderPinList(); scheduleMapWork(); });
         pills.appendChild(b);
       });
     }
@@ -5604,7 +5815,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       rb.textContent = 'Regressions: ' + regN;
       rb.addEventListener('click', () => {
         filter = 'regressions';
-        renderChips(); renderPinList(); updateCountPill(); mapView.applyFilter();
+        renderChips(); renderPinList(); updateCountPill(); scheduleMapWork();
       });
       regEl.appendChild(rb);
     }
@@ -5667,15 +5878,27 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!compareOn) compareFilter = 'all';
       renderCompare();
       renderPinList();
-      mapView.applyFilter();
+      if (compareOn) {
+        mapDirty = true;
+        if (mapView.pauseHidden) mapView.pauseHidden();
+      } else if (!statsOpen()) {
+        flushMapWork();
+      }
     });
     const selA = document.getElementById('compareA');
     const selB = document.getElementById('compareB');
-    if (selA) selA.addEventListener('change', () => { compareBuildA = selA.value; renderCompare(); renderPinList(); mapView.applyFilter(); });
-    if (selB) selB.addEventListener('change', () => { compareBuildB = selB.value; renderCompare(); renderPinList(); mapView.applyFilter(); });
+    if (selA) selA.addEventListener('change', () => { compareBuildA = selA.value; renderCompare(); renderPinList(); scheduleMapWork(); });
+    if (selB) selB.addEventListener('change', () => { compareBuildB = selB.value; renderCompare(); renderPinList(); scheduleMapWork(); });
     if (statsBtn) statsBtn.addEventListener('click', () => {
-      statsBtn.setAttribute('aria-pressed', String(statsBtn.getAttribute('aria-pressed') !== 'true'));
+      const open = statsBtn.getAttribute('aria-pressed') !== 'true';
+      statsBtn.setAttribute('aria-pressed', String(open));
       renderStats();
+      if (open) {
+        mapDirty = true;
+        if (mapView.pauseHidden) mapView.pauseHidden();
+      } else if (!compareOn && tabMap && !tabMap.hidden) {
+        flushMapWork();
+      }
     });
     const input = document.getElementById('mapSearch');
     if (input) input.addEventListener('input', renderSearch);

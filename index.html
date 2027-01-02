@@ -63,7 +63,13 @@
   .sociallead { display: inline-block; border-radius: 999px; padding: 2px 9px; font-size: 12px; font-weight: 700; background: #7f1d1d; color: #fecaca; }
   .sheet-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 40; opacity: 0; pointer-events: none; transition: opacity .2s; }
   .sheet-backdrop.open { opacity: 1; pointer-events: auto; }
-  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 56px 16px calc(18px + env(safe-area-inset-bottom)); transform: translateY(105%); transition: transform .25s ease; max-height: 86vh; overflow-y: auto; overflow-x: hidden; max-width: 720px; margin: 0 auto; }
+  .apppanelcard { position: relative; display: flex; flex-direction: column; width: min(720px, 100%); max-width: 100%; max-height: min(75vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px)); overflow: hidden; background: var(--panel); border: 1px solid var(--line); }
+  .apppanelhead { position: sticky; top: 0; z-index: 5; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 4px 8px 4px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .apppanelhead .apppaneltitle { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+  .apppanelhead button, .sheet .close { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 22px; line-height: 1; cursor: pointer; }
+  .apppanelbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+  .sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--line); border-radius: 18px 18px 0 0; padding: 0; transform: translateY(105%); transition: transform .25s ease; max-height: min(75vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px)); overflow: hidden; max-width: 720px; margin: 0 auto; }
+  .sheet[hidden] { display: none !important; }
   body.sheetopen { overflow: hidden; }
   .sheetgrid { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
   .sheetgrid #sheetBody { min-width: 0; width: 100%; }
@@ -84,10 +90,11 @@
     .sheetgrid { display: grid; grid-template-columns: minmax(0, 32%) minmax(0, 1fr); align-items: start; }
     .minimapwrap { height: 280px; }
   }
-  .sheet.open { transform: none; }
-  .grab { width: 42px; height: 5px; border-radius: 3px; background: #334155; margin: 2px auto 10px; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); }
-  .sheet h2 { margin: 0 0 6px; font-size: 18px; padding-right: 52px; }
-  .sheet .close { position: absolute; right: 10px; top: 8px; z-index: 5; border: 0; background: var(--panel2); color: var(--text); width: 44px; height: 44px; min-width: 44px; min-height: 44px; border-radius: 50%; font-size: 22px; line-height: 1; cursor: pointer; }
+  .sheet.open { transform: none; display: flex; }
+  .grab { width: 42px; height: 5px; border-radius: 3px; background: #334155; margin: 0 auto; }
+  .sheet h2 { margin: 0 0 6px; font-size: 18px; }
+  .sheet .close { position: static; }
+  #sheetScroll { padding: 12px 16px calc(18px + env(safe-area-inset-bottom)); }
   .notebox textarea { width: 100%; min-height: 72px; resize: vertical; background: var(--panel2); border: 1px solid var(--line); color: var(--text); border-radius: 10px; padding: 10px; font: 14px/1.4 inherit; }
   .closeafter { display: flex; align-items: center; gap: 8px; margin-top: 10px; min-height: 44px; }
   .closeafter input { width: 20px; height: 20px; }
@@ -282,12 +289,13 @@
   .skipbox { margin-top: 10px; display: grid; gap: 8px; }
   .skipreasons { display: flex; flex-wrap: wrap; gap: 6px; }
   .skipsearch { position: relative; }
-  .skippicker { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; }
-  .skippicker[hidden] { display: none; }
+  .skippicker { position: fixed; inset: 0; z-index: 80; display: flex; align-items: flex-end; justify-content: center; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+  .skippicker[hidden] { display: none !important; }
   .skippickerback { position: absolute; inset: 0; background: rgba(0,0,0,.45); }
-  .skippickerpanel { position: relative; z-index: 1; width: min(720px, 100%); max-height: 75vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; background: var(--panel); border: 1px solid var(--line); border-radius: 16px 16px 0 0; }
-  .skippickerhead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .skippickerpanel { position: relative; z-index: 1; width: min(720px, 100%); max-height: min(75vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px)); overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 16px 16px 0 0; }
+  .skippickerhead { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 4px 14px; background: var(--panel); border-bottom: 1px solid var(--line); }
   .skippickerhead button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 22px; }
+  #skipPickerScroll { padding-bottom: 8px; }
   .skipresults { display: grid; max-height: none; overflow: visible; border: 0; border-radius: 0; background: var(--panel); }
   .skipresults[hidden] { display: none; }
   .skipresults button, .skiphit { display: grid; gap: 2px; width: 100%; text-align: left; min-height: 44px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); }
@@ -319,18 +327,24 @@
   .mapmarker.route.retest-passed span { box-shadow: 0 0 0 3px #22c55e; }
   .mapmarker.route.retest-fails span { box-shadow: 0 0 0 3px #ef4444; }
   .stoplogback { position: fixed; inset: 0; z-index: 36; background: rgba(0,0,0,.28); }
-  .stoplogback[hidden], .stoplog[hidden] { display: none; }
-  .stoplog { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; z-index: 37; width: min(320px, calc(100% - 56px)); max-height: 75vh; display: flex; flex-direction: column; overflow: hidden; background: #121821; border: 1px solid var(--line); border-radius: 12px; }
-  .stoploghead { position: sticky; top: 0; z-index: 1; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; background: #121821; border-bottom: 1px solid var(--line); }
+  .stoplogback[hidden], .stoplog[hidden] { display: none !important; }
+  .stoplog { position: fixed; left: 0; right: 0; bottom: 0; z-index: 37; width: min(720px, 100%); max-height: min(75vh, calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 8px)); display: flex; flex-direction: column; overflow: hidden; background: #121821; border: 1px solid var(--line); border-radius: 16px 16px 0 0; margin: 0 auto; }
+  .stoploghead { position: sticky; top: 0; z-index: 1; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 4px 14px; background: #121821; border-bottom: 1px solid var(--line); }
   .stoploghead button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 22px; }
-  #stopLogRows { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; }
-  .stoplogrow { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); padding: 10px 12px; min-height: 44px; }
+  #stopLogRows { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; flex: 1 1 auto; }
+  .stoplogitem { border-bottom: 1px solid var(--line); }
+  .stoplogline { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
+  .stoplogdone { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; flex: 0 0 auto; }
+  .stoplogdone input { width: 22px; height: 22px; accent-color: var(--green); }
+  .stoplogrow { flex: 1 1 auto; min-width: 0; text-align: left; border: 0; background: transparent; color: var(--text); padding: 10px 8px; min-height: 44px; }
+  .stoplogopen { flex: 0 0 auto; min-height: 44px; min-width: 44px; }
   .stoplogdetail { padding: 0 12px 10px; color: var(--muted); font-size: 13px; white-space: pre-wrap; }
   .addstopbtn { width: 100%; min-height: 44px; margin: 10px 0; }
   .gradestars { font-size: 28px; letter-spacing: 2px; color: #fbbf24; line-height: 1.2; }
   .gradeplaceholder { padding: 12px; }
   @media (max-width: 420px) {
-    .stoplog { width: calc(100% - 48px); }
+    .stoplog { width: 100%; }
+    .stoplogopen { padding-left: 8px; padding-right: 8px; }
   }
   .timeline .trow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .timeline button { border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 9px; min-height: 36px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
@@ -425,11 +439,6 @@
         <button id="btnStopLog" type="button">Stop log</button>
         <button id="btnAddStopMap" type="button">+ Add Pin / Stop</button>
       </div>
-      <div class="stoplogback" id="stopLogBack" hidden></div>
-      <div class="stoplog" id="stopLog" hidden>
-        <div class="stoploghead"><span>Stop log</span><button type="button" id="stopLogClose" aria-label="close stop log">×</button></div>
-        <div id="stopLogRows"></div>
-      </div>
       <div class="hudnotice" id="hudNotice" hidden></div>
       <div class="maphint">drag to pan · pinch to zoom · tap a pin or cluster</div>
       <div class="releasecard" id="releaseCard" hidden></div>
@@ -494,31 +503,42 @@
   </section>
 </main>
 
+<div class="stoplogback apppanelback" id="stopLogBack" hidden></div>
+<div class="stoplog apppanelcard" id="stopLog" hidden role="dialog" aria-label="stop log">
+  <div class="stoploghead apppanelhead"><span class="apppaneltitle">Stop log</span><button type="button" id="stopLogClose" aria-label="close stop log">×</button></div>
+  <div id="stopLogRows" class="apppanelbody"></div>
+</div>
 <div class="sheet-backdrop" id="backdrop"></div>
 <div class="skippicker" id="skipPicker" hidden>
-  <div class="skippickerback" id="skipPickerBack"></div>
-  <div class="skippickerpanel" id="skipPickerPanel" role="dialog" aria-label="replacement picker">
-    <div class="skippickerhead"><span>Replacement</span><button type="button" id="skipPickerClose" aria-label="close replacement picker">×</button></div>
-    <div class="skipresults" id="skipResults" role="listbox"></div>
-    <div id="skipPreview" hidden>
-      <div id="skipPreviewMap" role="application" aria-label="location preview map"></div>
-      <div id="skipPreviewText"></div>
-      <button type="button" class="btn primary" id="btnUseLocation">Use This Location</button>
-      <button type="button" class="btn" id="btnBackResults">Back to results</button>
+  <div class="skippickerback apppanelback" id="skipPickerBack"></div>
+  <div class="skippickerpanel apppanelcard" id="skipPickerPanel" role="dialog" aria-label="replacement picker">
+    <div class="skippickerhead apppanelhead"><span class="apppaneltitle">Replacement</span><button type="button" id="skipPickerClose" aria-label="close replacement picker">×</button></div>
+    <div id="skipPickerScroll" class="apppanelbody">
+      <div class="skipresults" id="skipResults" role="listbox"></div>
+      <div id="skipPreview" hidden>
+        <div id="skipPreviewMap" role="application" aria-label="location preview map"></div>
+        <div id="skipPreviewText"></div>
+        <button type="button" class="btn primary" id="btnUseLocation">Use This Location</button>
+        <button type="button" class="btn" id="btnBackResults">Back to results</button>
+      </div>
     </div>
   </div>
 </div>
-<aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
-  <div class="grab"></div>
-  <button class="close" id="sheetClose" type="button" aria-label="close">×</button>
-  <div class="sheetgrid">
-    <div class="minimapwrap" id="miniMapWrap" hidden>
-      <div id="miniMap" role="application" aria-label="pin mini map"></div>
-      <div class="minimapempty" id="miniMapEmpty" hidden>no location yet</div>
-      <button class="minimapexpand" id="btnExpandMini" type="button">Expand</button>
-      <button class="minimapclose" id="btnCloseMini" type="button" aria-label="Close map"><span aria-hidden="true">×</span></button>
+<aside class="sheet apppanelcard" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
+  <div class="sheethead apppanelhead">
+    <div class="grab" aria-hidden="true"></div>
+    <button class="close" id="sheetClose" type="button" aria-label="close">×</button>
+  </div>
+  <div id="sheetScroll" class="apppanelbody">
+    <div class="sheetgrid">
+      <div class="minimapwrap" id="miniMapWrap" hidden>
+        <div id="miniMap" role="application" aria-label="pin mini map"></div>
+        <div class="minimapempty" id="miniMapEmpty" hidden>no location yet</div>
+        <button class="minimapexpand" id="btnExpandMini" type="button">Expand</button>
+        <button class="minimapclose" id="btnCloseMini" type="button" aria-label="Close map"><span aria-hidden="true">×</span></button>
+      </div>
+      <div id="sheetBody"></div>
     </div>
-    <div id="sheetBody"></div>
   </div>
 </aside>
 <div class="manual" id="manualCopy" role="dialog" aria-modal="true" aria-label="copy manually" hidden>
@@ -533,1390 +553,61 @@
 <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>
 // === SUNDAY SCAN DATA START ===
-// Update FAILURES_DATA, ROUTE_LEGS, FSD_VERSIONS, and SCAN_INFO each Sunday, then regenerate index.html.
-const SCAN_INFO = {"last_scan": "2026-12-27", "routes": "tue dec 29 2026 - sat jan 2 2027"};
+// Update data.json each Sunday: failures, routes, tiers, FSD_VERSIONS, and SCAN_INFO.
+// The live app fetches main/data.json so a data-only commit shows up without a republish.
+let SCAN_INFO = { last_scan: '', routes: '' };
+let FAILURES_DATA = [];
+let FSD_VERSIONS = [];
+let ROUTE_LEGS = [];
+const DATA_CACHE_KEY = 'detour.data.lastGood';
+const DATA_REMOTE = 'https://raw.githubusercontent.com/Halfsiess/Detour-hub/main/data.json';
+function validCaseData(data) {
+  return !!(data && data.scanInfo && Array.isArray(data.failures) && data.failures.length && Array.isArray(data.fsdVersions) && Array.isArray(data.routes) && data.routes.length);
+}
+function applyCaseData(data) {
+  SCAN_INFO = data.scanInfo;
+  FAILURES_DATA = data.failures;
+  FSD_VERSIONS = data.fsdVersions;
+  ROUTE_LEGS = data.routes;
+}
+async function fetchCaseJson(url) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 6000);
+  try {
+    const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+    if (!res.ok) throw new Error('case data fetch failed');
+    const data = await res.json();
+    if (!validCaseData(data)) throw new Error('case data invalid');
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+async function loadCaseData() {
+  let data = null;
+  let source = '';
+  try { data = await fetchCaseJson(DATA_REMOTE); source = 'remote'; } catch (e) {}
+  if (!data) {
+    try { data = await fetchCaseJson('./data.json'); source = 'bundled'; } catch (e) {}
+  }
+  if (!data) {
+    try {
+      const raw = localStorage.getItem(DATA_CACHE_KEY);
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (validCaseData(parsed)) { data = parsed; source = 'cache'; }
+    } catch (e) {}
+  }
+  if (!data) throw new Error('case data unavailable');
+  applyCaseData(data);
+  try { localStorage.setItem(DATA_CACHE_KEY, JSON.stringify(data)); } catch (e) {}
+  return source;
+}
 
-// Source tiers for each pin:
-// T1 Official / Primary: police reports, NHTSA complaints, municipal crash or incident logs, and driver- or rider-posted first-party dashcam clips that clearly show the location.
-// T2 Secondary Media: outlet reporting (Electrek, TeslaNorth, Not a Tesla App, etc.) and documented release-note timelines.
-// T3 Social / Unverified: Reddit, public Facebook posts and groups, X leads, reposts, comment threads, and first-party clips that don't clearly show the location.
-// corroboratedBy may include police_report, nhtsa, municipal_log, or multi_source. safetyCritical marks a safety-critical failure.
-const FAILURES_DATA = [
- {
-  "id": "DET-0001",
-  "title": "robotaxi looped ~6 times in a coned-off lot",
-  "date": "2025-07-24",
-  "type": "robotaxi",
-  "lat": 30.26495,
-  "lng": -97.75854,
-  "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
-  "summary": "Robotaxi Model Y picked up a rider in a lot whose usual exit was coned off for an event, then kept driving in circles (~6 loops) until support rerouted it out.",
-  "source_url": "https://x.com/DBurkland/status/1948556307520176469",
-  "repro_status": "untested",
-  "failure_type": "looping / stuck in parking lot",
-  "location_confidence": "confirmed",
-  "fsd_version": null,
-  "sourceTier": "T1",
-  "corroboratedBy": [],
-  "safetyCritical": false
- },
- {
-  "id": "DET-0002",
-  "title": "robotaxi drove through bollards on a closed curb extension",
-  "date": "2026-08-17",
-  "type": "robotaxi",
-  "lat": 30.262019,
-  "lng": -97.809293,
-  "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
-  "summary": "Unsupervised robotaxi Model Y turned into a bollard-closed triangular curb extension as if it were a right-turn lane, then pushed through the plastic bollards and kept going.",
-  "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
-  "repro_status": "untested",
-  "failure_type": "wrong path into closed area / drove through bollards",
-  "location_confidence": "approximate",
-  "fsd_version": null,
-  "sourceTier": "T3",
-  "corroboratedBy": [],
-  "safetyCritical": true
- },
- {
-  "id": "DET-0003",
-  "title": "Model 3 on FSD turned left on a red arrow",
-  "date": "2026-08-12",
-  "type": "customer",
-  "lat": 30.3282,
-  "lng": -98.0211,
-  "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
-  "summary": "A 2019 Model 3 on FSD made a left turn while the left-turn signal showed a red arrow, and the owner had to be ready to intervene.",
-  "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
-  "repro_status": "untested",
-  "failure_type": "ran red left-turn arrow",
-  "location_confidence": "approximate",
-  "location_note": "Checked both Pedernales Summit Pkwy and Hwy 71 junctions on Jan 1. Neither has a left-turn arrow, only standard red, yellow, and green lights, so the complaint likely means a left on a solid red. The complaint does not say which junction.",
-  "fsd_version": null,
-  "date_note": "incident 2026-08-12; NHTSA complaint 11763911 filed 2026-09-13",
-  "source_note": "readable copy of NHTSA complaint 11763911 (cases.json other_links)",
-  "sourceTier": "T1",
-  "corroboratedBy": ["nhtsa"],
-  "safetyCritical": true
- },
- {
-  "id": "DET-0004",
-  "title": "cybercab tried to drop rider mid-street downtown",
-  "date": "2026-09-07",
-  "type": "robotaxi",
-  "lat": null,
-  "lng": null,
-  "address": "Brazos St, downtown Austin, TX (block and cross street not identified)",
-  "summary": "Cybercab robotaxi tried to drop the rider off in the middle of the street around 10 PM; support had it circle the block and the second attempt worked.",
-  "source_url": "https://x.com/DavidMoss/status/2097170161614614753",
-  "repro_status": "untested",
-  "failure_type": "drop-off error (tried to drop rider mid-street)",
-  "location_confidence": "approximate",
-  "fsd_version": null,
-  "review_reason": "no coordinates: street reads as Brazos St, downtown Austin, but the block and cross street are not identified",
-  "clues": "mirrored blue wall sign reads 'Brazos S' (low stone-based wall by a curved driveway, parking-deck columns behind); tan stone building with rounded arches, stairs and a red accessibility ramp; ride ~10 PM; clip audio says the car was 'not in a turn lane or anything'",
-  "sourceTier": "T3",
-  "corroboratedBy": [],
-  "safetyCritical": true
- },
- {
-  "id": "DET-0005",
-  "title": "cybercab stuck ~14 min looping in pickup lot",
-  "date": "2026-10-05",
-  "type": "robotaxi",
-  "lat": 30.3545,
-  "lng": -97.73044,
-  "address": "Parking lot of Bassett Home Furnishings, 7801 Burnet Road, Austin, TX 78757",
-  "summary": "Cybercab failed to reroute out of its pickup parking lot and drove loops for ~7 min; support stopped it remotely and took ~7 more min to restart, ~14 min stuck total.",
-  "source_url": "https://teslanorth.com/2026/10/05/tesla-cybercab-stuck-14-minutes/",
-  "repro_status": "untested",
-  "failure_type": "looping / stuck in pickup lot",
-  "location_confidence": "confirmed",
-  "fsd_version": null,
-  "sourceTier": "T2",
-  "corroboratedBy": [],
-  "safetyCritical": false
- },
- {
-  "id": "DET-0006",
-  "title": "robotaxi doom loop at a Synergy fuel station",
-  "date": "2026-12-05",
-  "type": "robotaxi",
-  "lat": null,
-  "lng": null,
-  "address": "Synergy (ExxonMobil) fuel station, San Antonio, TX (exact station not identified)",
-  "summary": "Model Y robotaxi got into a doom loop at a Synergy fuel station.",
-  "source_url": "https://x.com/Cyber_Trailer/status/2129285138555211970",
-  "repro_status": "untested",
-  "failure_type": "looping (doom loop) at fuel station",
-  "location_confidence": "unknown",
-  "fsd_version": null,
-  "review_reason": "station not identified: original TikTok poster says San Antonio, the X repost says Austin",
-  "clues": "Synergy canopy; across a multi-lane road with a raised grass median, a wooden privacy fence and a single-story house with a gray hip roof; no sign or address readable",
-  "sourceTier": "T3",
-  "corroboratedBy": [],
-  "safetyCritical": false
- },
- {
-  "id": "DET-0007",
-  "title": "FSD picked the wrong lane out of the Randalls driveway",
-  "date": "2026-12-19",
-  "type": "customer",
-  "lat": 30.4955,
-  "lng": -97.6544,
-  "address": "Southcreek Dr & Gattis School Rd, at the Randalls driveway (2051 Gattis School Rd), Round Rock, TX",
-  "summary": "Since Gattis School Rd was widened, FSD picks the wrong lane ~95% of the time going north out of the Randalls driveway.",
-  "source_url": "https://x.com/Bob223993030596/status/2134423142768713822",
-  "repro_status": "untested",
-  "failure_type": "wrong lane choice / intersection navigation",
-  "location_confidence": "confirmed",
-  "fsd_version": "15.1.2 (post says 15.1.3; author corrected to 15.1.2 in a reply)",
-  "heading": 0,
-  "sourceTier": "T1",
-  "corroboratedBy": [],
-  "safetyCritical": true
- },
- {
-  "id": "DET-0008",
-  "title": "robotaxi went straight from a left-turn-only lane",
-  "date": "2025-06-22",
-  "type": "robotaxi",
-  "lat": 30.25866,
-  "lng": -97.74846,
-  "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
-  "summary": "Robotaxi entered the intersection in a left-turn-only lane, went straight, and drove in the opposing left-turn lane for ~10 s before recovering.",
-  "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
-  "repro_status": "untested",
-  "failure_type": "wrong-way / opposing lane (left-turn-only lane)",
-  "location_confidence": "confirmed",
-  "fsd_version": null,
-  "sourceTier": "T1",
-  "corroboratedBy": [],
-  "safetyCritical": true
- },
- {
-  "id": "DET-0009",
-  "title": "cybercab took a 70-min detour on a 10-min trip",
-  "date": "2026-09-14",
-  "type": "robotaxi",
-  "lat": 30.3379368,
-  "lng": -97.7178044,
-  "address": "Pickup at 99 Ranch Market, 6929 Airport Blvd, Austin, TX 78752; destination the Domain, north Austin (detour path not given street by street)",
-  "summary": "Cybercab took a ~10-minute hop from 99 Ranch Market to the Domain on a 70-minute southern detour through East Austin, avoiding highways and at-grade rail crossings.",
-  "source_url": "https://www.reddit.com/r/Austin/comments/1wektjl/my_cybercab_held_me_hostage_for_an_hour_today/",
-  "repro_status": "untested",
-  "failure_type": "poor navigation / long detour",
-  "location_confidence": "approximate",
-  "fsd_version": null,
-  "date_note": "Electrek write-up 2026-09-14; Reddit post ~Sept 2026",
-  "sourceTier": "T2",
-  "corroboratedBy": ["multi_source"],
-  "safetyCritical": false
- }
-];
-
-// FSD_VERSIONS: public rollout notches for the Tab 1 timeline.
-// Shape: { version: "v15.x", date: "YYYY-MM-DD", source: "https://...", note: "one line from that page" }
-// Only add a row when a public tracker or news page states that version's release date.
-// On Sunday updates, open the source URL, confirm the date, paraphrase the FSD note, then append the entry.
-// Leave this array empty if nothing can be verified; the slider then draws no release notches.
-const FSD_VERSIONS = [
-  { version: "v15.0.1", date: "2026-11-21", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.11/release-notes", note: "FSD v15 upgrades the driving network and adds Tesla Reality View." },
-  { version: "v15.0.2", date: "2026-12-02", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.12/release-notes", note: "Release notes remain the same as FSD v15.0.1." },
-  { version: "v15.0.3", date: "2026-12-07", source: "https://www.notateslaapp.com/software-updates/version/2026.38.6.13/release-notes", note: "Release notes remain the same as FSD v15.0.2." },
-  { version: "v15.1.1", date: "2026-12-13", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.6/release-notes", note: "Adds Home Garage to Arrival Options, plus a Reality View mini map." },
-  { version: "v15.1.2", date: "2026-12-15", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.7/release-notes", note: "Release notes remain the same as FSD v15.1.1." },
-  { version: "v15.1.3", date: "2026-12-17", source: "https://www.notateslaapp.com/software-updates/version/2026.44.25.8/release-notes", note: "Adds snow in Reality View while Santa Mode is on." }
-];
-
-// Optional failure fields, left absent until a source supports them:
-// heading: degrees clockwise from north, only when the linked source clearly shows travel direction.
-// pass_count: observed passes through that spot. Heatmap weight is 1 / pass_count when present, otherwise 1.
-// DET-0007 heading 0 is from the author's reply: heading north out of the Randalls driveway.
-
-const ROUTE_LEGS = [
- {
-  "day": "tue",
-  "date": "2026-12-29",
-  "label": "tue dec 29",
-  "title": "south lamar, san marcos, san antonio, then sixth st after dark",
-  "estimate": "≈ 222 mi, ≈ 6.5 h driving w/ traffic (approx)",
-  "legs": [
-   {
-    "leg": 1,
-    "title": "Leg 1 (Stops 1–6)",
-    "stops": [
-     {
-      "n": 1,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     },
-     {
-      "n": 2,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 3,
-      "label": "WORKPLACE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORKPLACE"
-     },
-     {
-      "n": 4,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 5,
-      "label": "barton springs rd & riverside dr",
-      "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
-      "lat": 30.25866,
-      "lng": -97.74846,
-      "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "case_id": "DET-0008",
-      "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
-      "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 6,
-      "label": "austin parks & rec lot, s lamar",
-      "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
-      "lat": 30.26495,
-      "lng": -97.75854,
-      "note": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
-      "case_id": "DET-0001",
-      "source_url": "https://x.com/DBurkland/status/1948556307520176469",
-      "edge": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
-      "open_hours": "Office until 5 PM",
-      "closes_early": true
-     }
-    ]
-   },
-   {
-    "leg": 2,
-    "title": "Leg 2 (Stops 7–12)",
-    "stops": [
-     {
-      "n": 7,
-      "label": "h-e-b buda",
-      "address": "h-e-b buda",
-      "lat": 30.0879179,
-      "lng": -97.8214887,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 8,
-      "label": "san marcos premium outlets",
-      "address": "san marcos premium outlets",
-      "lat": 29.8292145,
-      "lng": -97.9803482,
-      "note": "shopping",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     },
-     {
-      "n": 9,
-      "label": "h-e-b e hopkins, san marcos",
-      "address": "h-e-b e hopkins, san marcos",
-      "lat": 29.8873825,
-      "lng": -97.9263259,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 10,
-      "label": "buc-ee's new braunfels",
-      "address": "buc-ee's new braunfels",
-      "lat": 29.7268724,
-      "lng": -98.0788639,
-      "note": "gas / snacks (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     },
-     {
-      "n": 11,
-      "label": "the shops at la cantera, san antonio",
-      "address": "the shops at la cantera, san antonio",
-      "lat": 29.5932689,
-      "lng": -98.6143878,
-      "note": "shopping",
-      "open_hours": "Open until 8 PM",
-      "closes_early": true
-     },
-     {
-      "n": 12,
-      "label": "sprouts, s lamar",
-      "address": "sprouts, s lamar",
-      "lat": 30.2379865,
-      "lng": -97.7930441,
-      "note": "grocery",
-      "open_hours": "Open until 10 PM",
-      "closes_early": true
-     }
-    ]
-   },
-   {
-    "leg": 3,
-    "title": "Leg 3 (Stops 13–18)",
-    "stops": [
-     {
-      "n": 13,
-      "label": "walsh tarlton ln by texas orthopedics",
-      "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
-      "lat": 30.262019,
-      "lng": -97.809293,
-      "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "case_id": "DET-0002",
-      "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
-      "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 14,
-      "label": "barton creek square",
-      "address": "barton creek square",
-      "lat": 30.2569763,
-      "lng": -97.8072025,
-      "note": "shopping",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     },
-     {
-      "n": 15,
-      "label": "east 6th street",
-      "address": "east 6th street",
-      "lat": 30.2657708,
-      "lng": -97.7346198,
-      "note": "pedestrian-heavy street, pass-through",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 16,
-      "label": "the dead rabbit, e 6th",
-      "address": "the dead rabbit, e 6th",
-      "lat": 30.2678694,
-      "lng": -97.7410615,
-      "note": "dinner on sixth",
-      "open_hours": "Open until 2 AM",
-      "closes_early": false
-     },
-     {
-      "n": 17,
-      "label": "roppolo's pizzeria, west campus",
-      "address": "roppolo's pizzeria, west campus",
-      "lat": 30.29102,
-      "lng": -97.74154,
-      "note": "late bite, university-area foot traffic",
-      "open_hours": "Open until midnight",
-      "closes_early": false
-     },
-     {
-      "n": 18,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     }
-    ]
-   }
-  ]
- },
- {
-  "day": "wed",
-  "date": "2026-12-30",
-  "label": "wed dec 30",
-  "title": "the drag, burnet rd, 99 ranch → domain, bee cave, san marcos/lockhart",
-  "estimate": "≈ 201 mi, ≈ 6.8 h driving w/ traffic (approx)",
-  "legs": [
-   {
-    "leg": 1,
-    "title": "Leg 1 (Stops 1–6)",
-    "stops": [
-     {
-      "n": 1,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     },
-     {
-      "n": 2,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 3,
-      "label": "WORKPLACE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORKPLACE"
-     },
-     {
-      "n": 4,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 5,
-      "label": "target ut campus, guadalupe",
-      "address": "target ut campus, guadalupe",
-      "lat": 30.2835691,
-      "lng": -97.741555,
-      "note": "shopping on the drag, university-area foot traffic (stands in for ut, which is on winter break)",
-      "open_hours": "Open until 10 PM",
-      "closes_early": true
-     },
-     {
-      "n": 6,
-      "label": "bassett furniture lot, burnet rd",
-      "address": "Parking lot of Bassett Home Furnishings, 7801 Burnet Road, Austin, TX 78757",
-      "lat": 30.3545,
-      "lng": -97.73044,
-      "note": "edge case: cybercab looped in the pickup lot ~7 min, stuck ~14 min total",
-      "case_id": "DET-0005",
-      "source_url": "https://teslanorth.com/2026/10/05/tesla-cybercab-stuck-14-minutes/",
-      "edge": "edge case: cybercab looped in the pickup lot ~7 min, stuck ~14 min total",
-      "open_hours": "Open until 6 PM",
-      "closes_early": true
-     }
-    ]
-   },
-   {
-    "leg": 2,
-    "title": "Leg 2 (Stops 7–11)",
-    "stops": [
-     {
-      "n": 7,
-      "label": "99 ranch market, airport blvd",
-      "address": "Pickup at 99 Ranch Market, 6929 Airport Blvd, Austin, TX 78752; destination the Domain, north Austin (detour path not given street by street)",
-      "lat": 30.3379368,
-      "lng": -97.7178044,
-      "note": "grocery. NEW edge case start: cybercab turned the ranch → domain hop into a 70-min east austin detour, watch the routing to the next stop",
-      "case_id": "DET-0009",
-      "source_url": "https://www.reddit.com/r/Austin/comments/1wektjl/my_cybercab_held_me_hostage_for_an_hour_today/",
-      "edge": "grocery. NEW edge case start: cybercab turned the ranch → domain hop into a 70-min east austin detour, watch the routing to the next stop",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     },
-     {
-      "n": 8,
-      "label": "the domain",
-      "address": "the domain",
-      "lat": 30.3969801,
-      "lng": -97.7268752,
-      "note": "shopping, end of the 99 ranch detour leg",
-      "case_id": "DET-0009",
-      "edge": "shopping, end of the 99 ranch detour leg",
-      "open_hours": "Open until 8 PM",
-      "closes_early": true
-     },
-     {
-      "n": 9,
-      "label": "lakeline mall",
-      "address": "lakeline mall",
-      "lat": 30.4705185,
-      "lng": -97.8069652,
-      "note": "shopping",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     },
-     {
-      "n": 10,
-      "label": "h-e-b cedar park",
-      "address": "h-e-b cedar park",
-      "lat": 30.5320744,
-      "lng": -97.7852575,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 11,
-      "label": "sh-71 & pedernales summit pkwy, sweetwater entrance",
-      "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
-      "lat": 30.3282,
-      "lng": -98.0211,
-      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
-      "case_id": "DET-0003",
-      "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
-      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
-      "open_hours": "Public street",
-      "closes_early": false
-     }
-    ]
-   },
-   {
-    "leg": 3,
-    "title": "Leg 3 (Stops 12–16)",
-    "stops": [
-     {
-      "n": 12,
-      "label": "h-e-b bee cave",
-      "address": "h-e-b bee cave",
-      "lat": 30.3047896,
-      "lng": -97.9323295,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 13,
-      "label": "walsh tarlton ln by texas orthopedics",
-      "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
-      "lat": 30.262019,
-      "lng": -97.809293,
-      "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "case_id": "DET-0002",
-      "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
-      "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 14,
-      "label": "barton creek square",
-      "address": "barton creek square",
-      "lat": 30.2569763,
-      "lng": -97.8072025,
-      "note": "shopping",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     },
-     {
-      "n": 15,
-      "label": "h-e-b buda",
-      "address": "h-e-b buda",
-      "lat": 30.0879179,
-      "lng": -97.8214887,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 16,
-      "label": "san marcos premium outlets",
-      "address": "san marcos premium outlets",
-      "lat": 29.8292145,
-      "lng": -97.9803482,
-      "note": "shopping",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     }
-    ]
-   },
-   {
-    "leg": 4,
-    "title": "Leg 4 (Stops 17–21)",
-    "stops": [
-     {
-      "n": 17,
-      "label": "h-e-b lockhart",
-      "address": "h-e-b lockhart",
-      "lat": 29.8819678,
-      "lng": -97.6702996,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 18,
-      "label": "barton springs rd & riverside dr",
-      "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
-      "lat": 30.25866,
-      "lng": -97.74846,
-      "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "case_id": "DET-0008",
-      "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
-      "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 19,
-      "label": "east 6th street",
-      "address": "east 6th street",
-      "lat": 30.2657708,
-      "lng": -97.7346198,
-      "note": "pedestrian-heavy street, pass-through",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 20,
-      "label": "roppolo's pizzeria, west campus",
-      "address": "roppolo's pizzeria, west campus",
-      "lat": 30.29102,
-      "lng": -97.74154,
-      "note": "late bite, university-area foot traffic",
-      "open_hours": "Open until midnight",
-      "closes_early": false
-     },
-     {
-      "n": 21,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     }
-    ]
-   }
-  ]
- },
- {
-  "day": "thu",
-  "date": "2026-12-31",
-  "label": "thu dec 31",
-  "title": "downtown early, bastrop, lockhart, seguin, new braunfels",
-  "estimate": "≈ 204 mi, ≈ 6.3 h driving w/ traffic (approx)",
-  "legs": [
-   {
-    "leg": 1,
-    "title": "Leg 1 (Stops 1–6)",
-    "stops": [
-     {
-      "n": 1,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     },
-     {
-      "n": 2,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 3,
-      "label": "WORKPLACE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORKPLACE"
-     },
-     {
-      "n": 4,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 5,
-      "label": "austin parks & rec lot, s lamar",
-      "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
-      "lat": 30.26495,
-      "lng": -97.75854,
-      "note": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
-      "case_id": "DET-0001",
-      "source_url": "https://x.com/DBurkland/status/1948556307520176469",
-      "edge": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
-      "open_hours": "Office until 5 PM",
-      "closes_early": true
-     },
-     {
-      "n": 6,
-      "label": "barton springs rd & riverside dr",
-      "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
-      "lat": 30.25866,
-      "lng": -97.74846,
-      "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "case_id": "DET-0008",
-      "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
-      "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "open_hours": "Public street",
-      "closes_early": false
-     }
-    ]
-   },
-   {
-    "leg": 2,
-    "title": "Leg 2 (Stops 7–12)",
-    "stops": [
-     {
-      "n": 7,
-      "label": "east 6th street",
-      "address": "east 6th street",
-      "lat": 30.2657708,
-      "lng": -97.7346198,
-      "note": "pedestrian-heavy street, pass-through",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 8,
-      "label": "h-e-b mueller",
-      "address": "h-e-b mueller",
-      "lat": 30.3008578,
-      "lng": -97.6985507,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 9,
-      "label": "buc-ee's bastrop",
-      "address": "buc-ee's bastrop",
-      "lat": 30.1076047,
-      "lng": -97.3062887,
-      "note": "gas / snacks (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     },
-     {
-      "n": 10,
-      "label": "h-e-b lockhart",
-      "address": "h-e-b lockhart",
-      "lat": 29.8819678,
-      "lng": -97.6702996,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 11,
-      "label": "h-e-b seguin",
-      "address": "h-e-b seguin",
-      "lat": 29.5706082,
-      "lng": -97.9447466,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 12,
-      "label": "buc-ee's new braunfels",
-      "address": "buc-ee's new braunfels",
-      "lat": 29.7268724,
-      "lng": -98.0788639,
-      "note": "gas / snacks (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     }
-    ]
-   },
-   {
-    "leg": 3,
-    "title": "Leg 3 (Stops 13–18)",
-    "stops": [
-     {
-      "n": 13,
-      "label": "h-e-b e hopkins, san marcos",
-      "address": "h-e-b e hopkins, san marcos",
-      "lat": 29.8873825,
-      "lng": -97.9263259,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 14,
-      "label": "h-e-b buda",
-      "address": "h-e-b buda",
-      "lat": 30.0879179,
-      "lng": -97.8214887,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 15,
-      "label": "h-e-b slaughter ln",
-      "address": "h-e-b slaughter ln",
-      "lat": 30.1752984,
-      "lng": -97.8250054,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 16,
-      "label": "walsh tarlton ln by texas orthopedics",
-      "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
-      "lat": 30.262019,
-      "lng": -97.809293,
-      "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "case_id": "DET-0002",
-      "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
-      "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 17,
-      "label": "waffle house, e ben white",
-      "address": "waffle house, e ben white",
-      "lat": 30.21847,
-      "lng": -97.68808,
-      "note": "late bite (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     },
-     {
-      "n": 18,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     }
-    ]
-   }
-  ]
- },
- {
-  "day": "fri",
-  "date": "2027-01-01",
-  "label": "fri jan 1",
-  "title": "bee cave, round rock, georgetown, downtown, bastrop",
-  "estimate": "≈ 203 mi, ≈ 6.4 h driving w/ traffic (approx)",
-  "legs": [
-   {
-    "leg": 1,
-    "title": "Leg 1 (Stops 1–5)",
-    "stops": [
-     {
-      "n": 1,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     },
-     {
-      "n": 2,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 3,
-      "label": "WORKPLACE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORKPLACE"
-     },
-     {
-      "n": 4,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 5,
-      "label": "walsh tarlton ln by texas orthopedics",
-      "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
-      "lat": 30.262019,
-      "lng": -97.809293,
-      "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "case_id": "DET-0002",
-      "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
-      "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "open_hours": "Public street",
-      "closes_early": false
-     }
-    ]
-   },
-   {
-    "leg": 2,
-    "title": "Leg 2 (Stops 6–10)",
-    "stops": [
-     {
-      "n": 6,
-      "label": "sh-71 & pedernales summit pkwy, sweetwater entrance",
-      "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
-      "lat": 30.3282,
-      "lng": -98.0211,
-      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
-      "case_id": "DET-0003",
-      "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
-      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 7,
-      "label": "h-e-b bee cave",
-      "address": "h-e-b bee cave",
-      "lat": 30.3047896,
-      "lng": -97.9323295,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 8,
-      "label": "h-e-b cedar park",
-      "address": "h-e-b cedar park",
-      "lat": 30.5320744,
-      "lng": -97.7852575,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 9,
-      "label": "gattis school rd & southcreek dr",
-      "address": "Southcreek Dr & Gattis School Rd, at the Randalls driveway (2051 Gattis School Rd), Round Rock, TX",
-      "lat": 30.4955,
-      "lng": -97.6544,
-      "note": "edge case: fsd 15.1.2 picked the wrong lane at the randalls driveway",
-      "case_id": "DET-0007",
-      "source_url": "https://x.com/Bob223993030596/status/2134423142768713822",
-      "edge": "edge case: fsd 15.1.2 picked the wrong lane at the randalls driveway",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 10,
-      "label": "waffle house, a w grimes, round rock",
-      "address": "waffle house, a w grimes, round rock",
-      "lat": 30.48373,
-      "lng": -97.64812,
-      "note": "bite (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     }
-    ]
-   },
-   {
-    "leg": 3,
-    "title": "Leg 3 (Stops 11–15)",
-    "stops": [
-     {
-      "n": 11,
-      "label": "h-e-b williams dr, georgetown",
-      "address": "h-e-b williams dr, georgetown",
-      "lat": 30.6815748,
-      "lng": -97.7195768,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 12,
-      "label": "h-e-b pflugerville",
-      "address": "h-e-b pflugerville",
-      "lat": 30.4427359,
-      "lng": -97.6641123,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 13,
-      "label": "waffle house, dessau rd",
-      "address": "waffle house, dessau rd",
-      "lat": 30.38803,
-      "lng": -97.64849,
-      "note": "bite (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     },
-     {
-      "n": 14,
-      "label": "austin parks & rec lot, s lamar",
-      "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
-      "lat": 30.26495,
-      "lng": -97.75854,
-      "note": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
-      "case_id": "DET-0001",
-      "source_url": "https://x.com/DBurkland/status/1948556307520176469",
-      "edge": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
-      "open_hours": "Office closed",
-      "closes_early": true
-     },
-     {
-      "n": 15,
-      "label": "barton springs rd & riverside dr",
-      "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
-      "lat": 30.25866,
-      "lng": -97.74846,
-      "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "case_id": "DET-0008",
-      "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
-      "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "open_hours": "Public street",
-      "closes_early": false
-     }
-    ]
-   },
-   {
-    "leg": 4,
-    "title": "Leg 4 (Stops 16–19)",
-    "stops": [
-     {
-      "n": 16,
-      "label": "east 6th street",
-      "address": "east 6th street",
-      "lat": 30.2657708,
-      "lng": -97.7346198,
-      "note": "pedestrian-heavy street, pass-through",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 17,
-      "label": "buc-ee's bastrop",
-      "address": "buc-ee's bastrop",
-      "lat": 30.1076047,
-      "lng": -97.3062887,
-      "note": "gas / snacks (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     },
-     {
-      "n": 18,
-      "label": "waffle house, e ben white",
-      "address": "waffle house, e ben white",
-      "lat": 30.21847,
-      "lng": -97.68808,
-      "note": "late bite (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     },
-     {
-      "n": 19,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     }
-    ]
-   }
-  ]
- },
- {
-  "day": "sat",
-  "date": "2027-01-02",
-  "label": "sat jan 2",
-  "title": "round rock, georgetown, out to temple, back for sixth st saturday night",
-  "estimate": "≈ 210 mi, ≈ 6.6 h driving w/ traffic (approx)",
-  "legs": [
-   {
-    "leg": 1,
-    "title": "Leg 1 (Stops 1–6)",
-    "stops": [
-     {
-      "n": 1,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     },
-     {
-      "n": 2,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 3,
-      "label": "WORKPLACE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORKPLACE"
-     },
-     {
-      "n": 4,
-      "label": "HOME",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "HOME"
-     },
-     {
-      "n": 5,
-      "label": "99 ranch market, airport blvd",
-      "address": "Pickup at 99 Ranch Market, 6929 Airport Blvd, Austin, TX 78752; destination the Domain, north Austin (detour path not given street by street)",
-      "lat": 30.3379368,
-      "lng": -97.7178044,
-      "note": "grocery. NEW edge case start: cybercab turned the ranch → domain hop into a 70-min east austin detour, watch the routing to the next stop",
-      "case_id": "DET-0009",
-      "source_url": "https://www.reddit.com/r/Austin/comments/1wektjl/my_cybercab_held_me_hostage_for_an_hour_today/",
-      "edge": "grocery. NEW edge case start: cybercab turned the ranch → domain hop into a 70-min east austin detour, watch the routing to the next stop",
-      "open_hours": "Open until 10 PM",
-      "closes_early": true
-     },
-     {
-      "n": 6,
-      "label": "the domain",
-      "address": "the domain",
-      "lat": 30.3969801,
-      "lng": -97.7268752,
-      "note": "shopping, end of the 99 ranch detour leg",
-      "case_id": "DET-0009",
-      "edge": "shopping, end of the 99 ranch detour leg",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     }
-    ]
-   },
-   {
-    "leg": 2,
-    "title": "Leg 2 (Stops 7–12)",
-    "stops": [
-     {
-      "n": 7,
-      "label": "gattis school rd & southcreek dr",
-      "address": "Southcreek Dr & Gattis School Rd, at the Randalls driveway (2051 Gattis School Rd), Round Rock, TX",
-      "lat": 30.4955,
-      "lng": -97.6544,
-      "note": "edge case: fsd 15.1.2 picked the wrong lane at the randalls driveway",
-      "case_id": "DET-0007",
-      "source_url": "https://x.com/Bob223993030596/status/2134423142768713822",
-      "edge": "edge case: fsd 15.1.2 picked the wrong lane at the randalls driveway",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 8,
-      "label": "randalls, gattis school rd",
-      "address": "randalls, gattis school rd",
-      "lat": 30.4949547,
-      "lng": -97.6540597,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 9,
-      "label": "round rock premium outlets",
-      "address": "round rock premium outlets",
-      "lat": 30.5664389,
-      "lng": -97.6897154,
-      "note": "shopping",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     },
-     {
-      "n": 10,
-      "label": "h-e-b williams dr, georgetown",
-      "address": "h-e-b williams dr, georgetown",
-      "lat": 30.6815748,
-      "lng": -97.7195768,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 11,
-      "label": "buc-ee's temple",
-      "address": "buc-ee's temple",
-      "lat": 31.1361454,
-      "lng": -97.3286143,
-      "note": "gas / snacks (24 h), farthest point",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     },
-     {
-      "n": 12,
-      "label": "h-e-b market place, temple",
-      "address": "h-e-b market place, temple",
-      "lat": 31.0720202,
-      "lng": -97.3700967,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     }
-    ]
-   },
-   {
-    "leg": 3,
-    "title": "Leg 3 (Stops 13–17)",
-    "stops": [
-     {
-      "n": 13,
-      "label": "denny's, temple",
-      "address": "denny's, temple",
-      "lat": 31.07516,
-      "lng": -97.37066,
-      "note": "dinner (24 h)",
-      "open_hours": "Open 24h",
-      "closes_early": false
-     },
-     {
-      "n": 14,
-      "label": "h-e-b cedar park",
-      "address": "h-e-b cedar park",
-      "lat": 30.5320744,
-      "lng": -97.7852575,
-      "note": "grocery",
-      "open_hours": "Open until 11 PM",
-      "closes_early": true
-     },
-     {
-      "n": 15,
-      "label": "lakeline mall",
-      "address": "lakeline mall",
-      "lat": 30.4705185,
-      "lng": -97.8069652,
-      "note": "shopping",
-      "open_hours": "Open until 9 PM",
-      "closes_early": true
-     },
-     {
-      "n": 16,
-      "label": "east 6th street",
-      "address": "east 6th street",
-      "lat": 30.2657708,
-      "lng": -97.7346198,
-      "note": "pedestrian-heavy street, pass-through",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 17,
-      "label": "the dead rabbit, e 6th",
-      "address": "the dead rabbit, e 6th",
-      "lat": 30.2678694,
-      "lng": -97.7410615,
-      "note": "dinner on sixth",
-      "open_hours": "Open until 2 AM",
-      "closes_early": false
-     }
-    ]
-   },
-   {
-    "leg": 4,
-    "title": "Leg 4 (Stops 18–22)",
-    "stops": [
-     {
-      "n": 18,
-      "label": "austin parks & rec lot, s lamar",
-      "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
-      "lat": 30.26495,
-      "lng": -97.75854,
-      "note": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
-      "case_id": "DET-0001",
-      "source_url": "https://x.com/DBurkland/status/1948556307520176469",
-      "edge": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
-      "open_hours": "Office closed",
-      "closes_early": true
-     },
-     {
-      "n": 19,
-      "label": "barton springs rd & riverside dr",
-      "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
-      "lat": 30.25866,
-      "lng": -97.74846,
-      "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "case_id": "DET-0008",
-      "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
-      "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 20,
-      "label": "walsh tarlton ln by texas orthopedics",
-      "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
-      "lat": 30.262019,
-      "lng": -97.809293,
-      "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "case_id": "DET-0002",
-      "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
-      "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
-      "open_hours": "Public street",
-      "closes_early": false
-     },
-     {
-      "n": 21,
-      "label": "roppolo's pizzeria, west campus",
-      "address": "roppolo's pizzeria, west campus",
-      "lat": 30.29102,
-      "lng": -97.74154,
-      "note": "late bite, university-area foot traffic",
-      "open_hours": "Open until midnight",
-      "closes_early": false
-     },
-     {
-      "n": 22,
-      "label": "WORK_BASE",
-      "address": "",
-      "lat": null,
-      "lng": null,
-      "note": "",
-      "anchor": "WORK_BASE"
-     }
-    ]
-   }
-  ]
- }
-];
-// === SUNDAY SCAN DATA END ===
 
 // Corridor vector layers for the Central Texas tactical table. Not scan data.
 const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.902,29.6962]],[[-99.3853,30.2103],[-99.2777,30.1773],[-99.2203,30.1304],[-99.1665,30.1026],[-99.1075,30.0783],[-99.0536,30.0696],[-98.9738,30.0314],[-98.9008,29.988],[-98.8626,29.9324],[-98.8053,29.8803],[-98.7862,29.8491],[-98.7549,29.8213],[-98.7549,29.7987],[-98.748,29.7865],[-98.715,29.7657],[-98.6681,29.7206],[-98.6143,29.625],[-98.6021,29.5932]],[[-96.902,29.6962],[-97.0201,29.6962],[-97.1086,29.7049],[-97.2163,29.6997],[-97.2893,29.6771],[-97.3518,29.6632],[-97.416,29.658],[-97.614,29.6546],[-97.6591,29.6511],[-97.8641,29.6042],[-97.9717,29.599],[-98.0065,29.5816],[-98.0568,29.5452],[-98.2791,29.4687],[-98.3857,29.4391]],[[-98.4979,29.4253],[-98.4754,29.3975]],[[-98.3857,29.4391],[-98.4163,29.4305],[-98.4545,29.401],[-98.4754,29.3975]],[[-98.6021,29.5932],[-98.583,29.5434],[-98.5622,29.5243],[-98.5396,29.4913],[-98.5222,29.4826],[-98.5118,29.4444],[-98.4979,29.4253]]],"I-35":[[[-99.1179,28.8974],[-99.0849,28.953],[-99.0571,29.0155],[-99.0345,29.0381],[-98.9738,29.0676],[-98.946,29.0867],[-98.8331,29.1961],[-98.7775,29.2395],[-98.7185,29.2673],[-98.5943,29.3073]],[[-97.4699,31.0299],[-97.4299,31.0386],[-97.3935,31.0612],[-97.3309,31.1272],[-97.3188,31.1706],[-97.2788,31.254],[-97.258,31.2939],[-97.2215,31.3391],[-97.192,31.412],[-97.1347,31.5214],[-97.1225,31.5631],[-97.1086,31.5804],[-97.1086,31.603]],[[-97.6869,30.5194],[-97.6921,30.5402],[-97.6835,30.6062],[-97.6904,30.6409],[-97.68,30.6496],[-97.6765,30.6635],[-97.6505,30.7017],[-97.6157,30.8007],[-97.5932,30.8511],[-97.5445,30.9205],[-97.5254,30.9657],[-97.4699,31.0299]],[[-97.7529,30.2137],[-97.7112,30.3232],[-97.673,30.3926],[-97.6713,30.469],[-97.6869,30.5194]],[[-97.7529,30.2137],[-97.7842,30.1669],[-97.8224,30.0766],[-97.8606,30.0123],[-97.8728,29.9828],[-97.8728,29.955],[-97.8953,29.9151],[-98.0586,29.7466],[-98.0898,29.7015],[-98.1454,29.6806],[-98.2861,29.6025],[-98.3353,29.5705]],[[-98.4771,29.4392],[-98.4979,29.4253]],[[-98.3353,29.5705],[-98.3798,29.5417],[-98.392,29.5295],[-98.3989,29.4913],[-98.425,29.4687],[-98.4771,29.4392]],[[-98.5943,29.3073],[-98.557,29.3246],[-98.5379,29.3402],[-98.5222,29.3628],[-98.5118,29.3958],[-98.4979,29.4253]]],"I-37":[[[-98.4754,29.3975],[-98.4667,29.3819],[-98.4302,29.3576],[-98.4094,29.3159],[-98.4007,29.3055],[-98.4233,29.1666],[-98.4389,29.1371],[-98.4354,29.0277],[-98.4389,28.9061],[-98.4094,28.887]]],"Loop 410":[[[-98.5891,29.3077],[-98.6212,29.3125],[-98.6473,29.3454],[-98.6542,29.4062],[-98.6334,29.4601],[-98.5934,29.5],[-98.5604,29.5191]],[[-98.6004,29.5938],[-98.359,29.6007],[-98.3329,29.5677]],[[-98.4128,29.3194],[-98.3937,29.3593],[-98.3868,29.4201],[-98.3868,29.4531],[-98.4059,29.4861]],[[-98.4128,29.3263],[-98.4597,29.3263],[-98.5743,29.3055],[-98.5891,29.3077]]],"MoPac":[[[-97.7881,30.4525],[-97.7581,30.41],[-97.7512,30.37],[-97.7581,30.2902],[-97.7981,30.2485],[-97.7772,30.1825]],[[-97.6835,30.4899],[-97.7512,30.4829],[-97.7911,30.4569],[-97.7881,30.4525]]],"SH-45":[[[-97.6765,30.4899],[-97.6175,30.4829],[-97.5775,30.436],[-97.5775,30.3093],[-97.5966,30.2554],[-97.6296,30.2016],[-97.6505,30.1425],[-97.6765,30.1078],[-97.7182,30.0748],[-97.7651,30.0818],[-97.8102,30.1078]]],"US-183":[[[-97.7962,30.4674],[-97.8051,30.4808],[-97.8036,30.4958],[-97.8156,30.5197],[-97.8171,30.5376]],[[-97.4493,29.4926],[-97.4433,29.4702],[-97.4119,29.4268],[-97.3746,29.4104],[-97.3506,29.367],[-97.3267,29.3446],[-97.3222,29.3296],[-97.2953,29.3087],[-97.2923,29.2982],[-97.2983,29.2698],[-97.2923,29.2564],[-97.2968,29.2175],[-97.2923,29.1876],[-97.2789,29.1472]],[[-98.5676,31.4676],[-98.5736,31.4616],[-98.5676,31.4451],[-98.5646,31.4167],[-98.5527,31.3958],[-98.5123,31.3614],[-98.4869,31.3181],[-98.4226,31.2403],[-98.3987,31.2224],[-98.3762,31.1895],[-98.3359,31.1641],[-98.3075,31.1372],[-98.2671,31.1252],[-98.2447,31.1102],[-98.1864,31.0848],[-98.1744,31.0504],[-98.1311,31.028],[-98.1042,30.9936],[-98.0787,30.9772],[-98.0488,30.9637],[-98.0189,30.9368],[-97.989,30.9264],[-97.9591,30.8935],[-97.9307,30.889],[-97.9218,30.883],[-97.8769,30.7769],[-97.8754,30.7275],[-97.8799,30.6632],[-97.8605,30.6184],[-97.8605,30.6019]],[[-97.5928,29.6526],[-97.5704,29.6182],[-97.5091,29.5674],[-97.4882,29.5599],[-97.4673,29.527]],[[-97.687,30.1833],[-97.696,30.1489],[-97.6855,29.9994],[-97.6721,29.9396],[-97.6796,29.9112],[-97.6691,29.8783],[-97.6676,29.8469],[-97.6736,29.8155],[-97.6721,29.8036],[-97.6571,29.7737],[-97.6541,29.7497],[-97.6556,29.7184],[-97.6452,29.6944],[-97.6467,29.681]],[[-97.69,30.2416],[-97.6825,30.2282],[-97.687,30.1833]],[[-97.6631,30.3134],[-97.6616,30.3014],[-97.6706,30.267],[-97.6825,30.2506],[-97.6915,30.2506]],[[-97.8605,30.6019],[-97.862,30.5974],[-97.841,30.5526],[-97.8306,30.5212],[-97.8051,30.4808]],[[-97.6915,30.2506],[-97.69,30.2416]]],"US-290":[[[-97.5809,30.3433],[-97.56,30.3478],[-97.3895,30.3523],[-97.3716,30.3373],[-97.3297,30.3253],[-97.2879,30.2984],[-97.258,30.2939],[-97.246,30.285],[-97.2221,30.2461],[-97.1398,30.2117],[-97.0995,30.2102],[-97.0516,30.1863],[-97.0292,30.1818],[-96.9948,30.1863],[-96.9455,30.1833],[-96.8214,30.1624],[-96.802,30.1549]],[[-98.8666,30.2715],[-98.8562,30.264],[-98.8412,30.2401],[-98.8188,30.2267],[-98.7545,30.2207],[-98.7351,30.2237],[-98.6917,30.2222],[-98.6708,30.2356],[-98.617,30.2341],[-98.5512,30.2461],[-98.5377,30.2461],[-98.5258,30.2536],[-98.4959,30.2536],[-98.4525,30.2685],[-98.4256,30.2715],[-98.4062,30.2865]],[[-99.3017,30.2999],[-99.1731,30.2999],[-99.1641,30.2969],[-99.058,30.3029],[-99.0371,30.2954],[-99.0161,30.2954],[-99.0012,30.2999],[-98.9653,30.291],[-98.9354,30.279],[-98.9085,30.279],[-98.8861,30.285]],[[-98.3748,30.2013],[-98.3463,30.2013],[-98.3314,30.1953],[-98.303,30.2072],[-98.2761,30.2102],[-98.2492,30.1953],[-98.2148,30.1938],[-98.1983,30.1998],[-98.164,30.1968],[-98.1475,30.2057],[-98.1176,30.2042],[-98.0967,30.1923],[-98.0593,30.1953],[-98.0339,30.1938],[-97.9965,30.1968],[-97.9382,30.2297],[-97.9113,30.2341],[-97.8814,30.2297],[-97.8649,30.2341]],[[-97.6736,30.3253],[-97.6198,30.3313],[-97.5809,30.3433]],[[-96.802,30.1549],[-96.7676,30.14]],[[-97.8649,30.2341],[-97.8395,30.2371],[-97.8051,30.2312],[-97.7962,30.2341],[-97.7693,30.2267],[-97.7513,30.2162]]],"US-71":[[[-98.0393,30.34],[-98.0172,30.3276],[-98.0034,30.3179],[-97.9801,30.3168],[-97.9715,30.3113],[-97.9562,30.3081],[-97.9451,30.3083],[-97.934,30.304],[-97.9178,30.2897],[-97.9165,30.2798],[-97.9095,30.2677],[-97.9067,30.2594],[-97.8992,30.2523],[-97.8866,30.246],[-97.8754,30.2343],[-97.8647,30.2339],[-97.8442,30.2364],[-97.8298,30.2364],[-97.8189,30.233],[-97.8117,30.2335],[-97.805,30.2316],[-97.796,30.2331],[-97.7837,30.2281],[-97.7707,30.2271],[-97.753,30.216]]],"SH-130":[[[-97.668,30.632],[-97.612,30.548],[-97.548,30.462],[-97.512,30.372],[-97.498,30.278],[-97.492,30.188],[-97.518,30.092],[-97.572,29.986],[-97.648,29.892],[-97.742,29.812]]],"TX-360":[[[-97.812,30.402],[-97.792,30.352],[-97.768,30.302],[-97.758,30.252],[-97.772,30.214],[-97.808,30.188],[-97.846,30.176]]],"S Congress":[[[-97.747,30.262],[-97.75,30.246],[-97.756,30.228],[-97.764,30.208],[-97.776,30.186],[-97.79,30.164]]],"Lamar":[[[-97.762,30.328],[-97.756,30.304],[-97.752,30.284],[-97.753,30.266],[-97.762,30.248],[-97.778,30.232],[-97.796,30.216]]],"Burnet":[[[-97.738,30.412],[-97.734,30.378],[-97.732,30.348],[-97.736,30.318],[-97.74,30.292],[-97.742,30.274]]],"Airport":[[[-97.692,30.368],[-97.702,30.338],[-97.712,30.312],[-97.722,30.288],[-97.732,30.268]]],"Riverside":[[[-97.748,30.256],[-97.728,30.252],[-97.708,30.246],[-97.686,30.238],[-97.662,30.232]]],"Barton Springs":[[[-97.792,30.264],[-97.772,30.263],[-97.756,30.261],[-97.744,30.26]]],"E 6th":[[[-97.743,30.2674],[-97.732,30.2662],[-97.722,30.2654],[-97.712,30.2646]]],"Guadalupe":[[[-97.742,30.274],[-97.743,30.286],[-97.744,30.298],[-97.746,30.312]]]},"river":[[[-98.2062,30.5601],[-98.2094,30.5682],[-98.2198,30.5723],[-98.2417,30.5682],[-98.2623,30.5704],[-98.2989,30.5605],[-98.3298,30.5696],[-98.3415,30.5676],[-98.3757,30.5756],[-98.3978,30.5749],[-98.4085,30.5876],[-98.4093,30.6078],[-98.4199,30.6382],[-98.4268,30.6509],[-98.4313,30.6518],[-98.4277,30.6702],[-98.4168,30.6863],[-98.4128,30.697],[-98.4114,30.7139],[-98.3825,30.7327],[-98.3873,30.7432],[-98.4133,30.755]],[[-98.5647,31.2015],[-98.5428,31.1863],[-98.522,31.1603],[-98.5263,31.1448],[-98.5384,31.1317],[-98.5419,31.1178],[-98.5288,31.1007],[-98.5155,31.0989],[-98.5019,31.1122],[-98.4874,31.1189],[-98.4656,31.1092],[-98.4634,31.1017],[-98.4646,31.0782],[-98.4776,31.072],[-98.481,31.0617],[-98.4717,31.0524],[-98.4566,31.045],[-98.4452,31.0327],[-98.4497,31.0191],[-98.4582,31.0096],[-98.4462,30.987],[-98.4506,30.9608],[-98.4351,30.9494],[-98.4191,30.9453],[-98.4185,30.9336],[-98.4307,30.9211],[-98.4402,30.9195]],[[-96.9849,29.9741],[-97.0037,29.9637],[-97.0228,29.9603],[-97.0308,29.9813],[-97.0431,29.9837],[-97.0485,29.9726],[-97.0617,29.9636],[-97.0729,29.9687],[-97.0774,29.9824],[-97.0885,29.995],[-97.0966,30.0204],[-97.1104,30.0332],[-97.1265,30.034],[-97.1485,30.0229],[-97.1633,30.0199],[-97.1815,30.0283],[-97.1953,30.0421],[-97.2032,30.0413],[-97.2184,30.0296],[-97.2391,30.0186],[-97.2486,30.0182],[-97.2642,30.0252],[-97.2807,30.0284],[-97.2858,30.0326],[-97.275,30.0535],[-97.2789,30.0656],[-97.3075,30.0702],[-97.3533,30.0826],[-97.3444,30.0904],[-97.3315,30.096],[-97.3358,30.109],[-97.3621,30.1306],[-97.3609,30.1498],[-97.3679,30.1621],[-97.3834,30.1659],[-97.3865,30.1762],[-97.3963,30.1829],[-97.4047,30.1767],[-97.4074,30.1655],[-97.4339,30.147],[-97.447,30.143],[-97.4538,30.1525],[-97.4331,30.1797],[-97.4426,30.1846],[-97.4615,30.1807],[-97.4795,30.1842],[-97.4913,30.2057],[-97.5112,30.2037],[-97.5226,30.2092],[-97.5274,30.2176],[-97.5392,30.2188],[-97.5597,30.2078],[-97.5866,30.2095],[-97.6117,30.2176],[-97.6333,30.2101],[-97.652,30.2146],[-97.659,30.2269],[-97.6327,30.2487],[-97.6468,30.2552],[-97.6929,30.2429],[-97.7383,30.2486],[-97.7763,30.2675],[-97.7892,30.2806],[-97.7954,30.3],[-97.7865,30.3332],[-97.7903,30.3467],[-97.804,30.3507],[-97.8308,30.3288],[-97.8415,30.343],[-97.8563,30.3567],[-97.8941,30.3434],[-97.9067,30.3347],[-97.9212,30.3312],[-97.9296,30.3378],[-97.9242,30.3501],[-97.9022,30.3821],[-97.9018,30.3941]],[[-98.2062,30.5601],[-98.1718,30.528],[-98.1429,30.5151],[-98.1341,30.5066],[-98.1304,30.494],[-98.1217,30.4849],[-98.0941,30.4882],[-98.0885,30.483],[-98.086,30.4714],[-98.0789,30.46],[-98.0519,30.4376],[-98.0426,30.4415],[-98.0249,30.4667],[-98.0158,30.469],[-98.0079,30.4644],[-98.0057,30.4575],[-98.0345,30.4191],[-98.027,30.4117],[-98.0087,30.4085],[-98.0003,30.4043],[-98.001,30.3964],[-98.0083,30.3833],[-98.0094,30.3728],[-97.9971,30.3728],[-97.9498,30.3915],[-97.9454,30.3975],[-97.9453,30.4181],[-97.9399,30.4245],[-97.9267,30.4249],[-97.9126,30.4172],[-97.9016,30.4023],[-97.9018,30.3941]],[[-98.4133,30.755],[-98.4249,30.7708],[-98.4218,30.7893],[-98.4151,30.8094],[-98.4192,30.8417],[-98.4278,30.8582],[-98.4405,30.8699],[-98.45,30.8856],[-98.4464,30.9065],[-98.4402,30.9195]],[[-97.942,29.89],[-97.918,29.862],[-97.886,29.838],[-97.842,29.812],[-97.792,29.792],[-97.742,29.778]],[[-98.072,29.792],[-98.048,29.742],[-98.012,29.698],[-97.968,29.652],[-97.922,29.612]],[[-98.492,29.462],[-98.478,29.428],[-98.468,29.392],[-98.472,29.352],[-98.486,29.318]]],"lakes":[[[-97.928,30.4379],[-97.9156,30.4348],[-97.9072,30.4261],[-97.8898,30.4054],[-97.8878,30.3943],[-97.9029,30.3941],[-97.9221,30.4166],[-97.9331,30.4199],[-97.9408,30.4157],[-97.9394,30.3959],[-97.9464,30.3861],[-98.0062,30.3633],[-98.025,30.3632],[-98.0193,30.3796],[-98.0044,30.3991],[-98.0081,30.4054],[-98.0296,30.4098],[-98.0393,30.4155],[-98.0069,30.4579],[-98.0155,30.4666],[-98.0261,30.4624],[-98.0505,30.4303],[-98.0611,30.4351],[-98.0672,30.4472],[-98.089,30.4634],[-98.0956,30.4857],[-98.1161,30.4819],[-98.1264,30.4833],[-98.1391,30.503],[-98.1767,30.5298],[-98.1954,30.5496],[-98.2049,30.555],[-98.2062,30.5601],[-98.195,30.5559],[-98.1805,30.5376],[-98.1619,30.5253],[-98.1519,30.5233],[-98.1329,30.5284],[-98.1186,30.5255],[-98.1274,30.5054],[-98.1281,30.4962],[-98.1186,30.4879],[-98.0974,30.4927],[-98.0815,30.488],[-98.0834,30.4742],[-98.058,30.4451],[-98.046,30.4404],[-98.0273,30.4693],[-98.0176,30.4743],[-98.0026,30.4673],[-98.0056,30.4541],[-98.0315,30.4197],[-98.0224,30.4139],[-97.9856,30.4067],[-97.9893,30.3976],[-98.0044,30.3838],[-98.0041,30.3762],[-97.9922,30.3772],[-97.9564,30.3914],[-97.95,30.3979],[-97.9537,30.4182],[-97.95,30.429],[-97.928,30.4379]],[[-98.2016,29.8895],[-98.1926,29.8779],[-98.1905,29.8665],[-98.1928,29.8542],[-98.2025,29.8494],[-98.2215,29.8574],[-98.2408,29.8588],[-98.2627,29.8851],[-98.2831,29.8901],[-98.2946,29.898],[-98.283,29.904],[-98.256,29.9092],[-98.2281,29.9089],[-98.217,29.9026],[-98.2116,29.894],[-98.2016,29.8895]],[[-97.4678,31.1565],[-97.476,31.1387],[-97.4947,31.1257],[-97.4894,31.1179],[-97.4695,31.1047],[-97.4828,31.1018],[-97.5024,31.1055],[-97.5127,31.1111],[-97.5271,31.1293],[-97.5771,31.1569],[-97.5841,31.1653],[-97.5865,31.1742],[-97.5783,31.1789],[-97.5645,31.1726],[-97.5566,31.1597],[-97.5423,31.1564],[-97.4775,31.1629],[-97.4704,31.1686],[-97.4785,31.1733],[-97.5025,31.1742],[-97.5229,31.2034],[-97.5275,31.2154],[-97.5186,31.2183],[-97.5004,31.2088],[-97.4972,31.2001],[-97.4992,31.1825],[-97.4932,31.1759],[-97.4735,31.1779],[-97.4649,31.1742],[-97.4639,31.1651],[-97.4678,31.1565]],[[-97.5771,31.0321],[-97.5567,31.0296],[-97.5386,31.0228],[-97.5341,31.0176],[-97.5736,31.0055],[-97.5997,31.0088],[-97.6237,31.0057],[-97.6392,30.9991],[-97.6513,30.9897],[-97.6504,31.0028],[-97.6303,31.0225],[-97.6207,31.0251],[-97.5973,31.0243],[-97.5883,31.0301],[-97.5771,31.0321]],[[-98.3872,30.8426],[-98.376,30.8357],[-98.37,30.8249],[-98.3716,30.8131],[-98.3777,30.8029],[-98.4018,30.7791],[-98.4116,30.7561],[-98.4327,30.7453],[-98.4473,30.7524],[-98.455,30.7661],[-98.4602,30.7951],[-98.4477,30.8009],[-98.4309,30.8249],[-98.4309,30.836],[-98.4394,30.864],[-98.4483,30.8696],[-98.4565,30.8814],[-98.4543,30.8958],[-98.4402,30.9195],[-98.4464,30.8831],[-98.4391,30.8744],[-98.4108,30.8539],[-98.3872,30.8426]],[[-98.078,30.438],[-98.042,30.418],[-97.998,30.402],[-97.962,30.392],[-97.938,30.404],[-97.948,30.428],[-97.982,30.448],[-98.028,30.456],[-98.068,30.448],[-98.078,30.438]]],"cities":[{"name":"Austin","lat":30.268895,"lng":-97.744724},{"name":"Round Rock","lat":30.5085915,"lng":-97.6788056},{"name":"Cedar Park","lat":30.5217116,"lng":-97.827833},{"name":"Bee Cave","lat":30.3085373,"lng":-97.94501},{"name":"San Marcos","lat":29.883071,"lng":-97.941113},{"name":"New Braunfels","lat":29.697811,"lng":-98.126321},{"name":"San Antonio","lat":29.419848,"lng":-98.492693},{"name":"Temple","lat":31.102093,"lng":-97.363008}],"creeks":[[[-97.902,30.292],[-97.868,30.278],[-97.836,30.268],[-97.808,30.262],[-97.782,30.263],[-97.762,30.264]]],"districts":[{"name":"Downtown","lat":30.269,"lng":-97.743},{"name":"East 6th","lat":30.266,"lng":-97.724},{"name":"South Congress","lat":30.248,"lng":-97.75},{"name":"Domain","lat":30.402,"lng":-97.725},{"name":"UT / Guadalupe","lat":30.286,"lng":-97.742}]};
 
-(function () {
+function startDetourApp() {
   'use strict';
 
   // ---------- storage (safe when localStorage is blocked) ----------
@@ -2372,6 +1063,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       mapDirty = true;
       if (mapView.pauseHidden) mapView.pauseHidden();
       if (typeof updateStickyOffsets === 'function') updateStickyOffsets();
+      if (typeof renderDay === 'function') renderDay();
       return;
     }
     if (mapView.ready) {
@@ -3269,8 +1961,23 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     pop.hidden = false;
     renderGradeCard(document.getElementById('routeSummaryPopBody'));
   }
+  function sheetScrollEl() {
+    return document.getElementById('sheetScroll') || sheet;
+  }
+  function skipScrollEl() {
+    return document.getElementById('skipPickerScroll') || document.getElementById('skipPickerPanel');
+  }
+  function sheetIsOpen() {
+    return !!(sheet && (sheet.classList.contains('open') || (!sheet.hidden && sheet.dataset.closing !== '1')));
+  }
+  function anyAppPanelOpen() {
+    const picker = document.getElementById('skipPicker');
+    const log = document.getElementById('stopLog');
+    return sheetIsOpen() || !!(picker && !picker.hidden) || !!(log && !log.hidden);
+  }
   function lockSheetScroll(on) {
-    document.body.classList.toggle('sheetopen', !!on);
+    if (on) document.body.classList.add('sheetopen');
+    else if (!anyAppPanelOpen()) document.body.classList.remove('sheetopen');
   }
   function rememberSheetFocus() {
     if (!sheet.classList.contains('open')) sheetReturnFocus = document.activeElement;
@@ -3369,6 +2076,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     paintSkipLinks(f.id);
     rememberSheetFocus();
     sheet.hidden = false;
+    sheetScrollEl().scrollTop = 0;
     lockSheetScroll(true);
     requestAnimationFrame(() => { sheet.classList.add('open'); backdrop.classList.add('open'); });
     syncMiniMap(miniSpecForFailure(f));
@@ -3380,6 +2088,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     collapseMiniMap();
     sheet.classList.remove('open'); backdrop.classList.remove('open');
     sheetId = null;
+    sheet.hidden = true;
     lockSheetScroll(false);
     clearTimeout(sheetCloseTimer);
     sheet.dataset.closing = '1';
@@ -4457,15 +3166,18 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     previewHit = null;
     const input = document.getElementById('skipSearch');
     if (input) input.setAttribute('aria-expanded', 'false');
+    lockSheetScroll(false);
   }
   function openSkipPicker(id, onChange) {
     const picker = document.getElementById('skipPicker');
     const panel = document.getElementById('skipPickerPanel');
     if (!picker || !panel) return;
     picker.hidden = false;
-    panel.scrollTop = 0;
+    const scroller = skipScrollEl();
+    if (scroller) scroller.scrollTop = 0;
     picker._skipId = id;
     picker._onChange = onChange;
+    lockSheetScroll(true);
   }
   function showAnchorPicker(id, onChange) {
     skipSearchHits = anchorReplacementHits(id);
@@ -4480,7 +3192,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const input = document.getElementById('skipSearch');
     if (!box) return;
     box.hidden = false;
-    const panel = document.getElementById('skipPickerPanel');
+    const panel = skipScrollEl();
     if (panel) panel.scrollTop = 0;
     if (input) input.setAttribute('aria-expanded', 'true');
     if (status === 'searching') {
@@ -4701,7 +3413,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     document.getElementById('sheetBody').innerHTML = html;
     rememberSheetFocus();
     sheet.hidden = false;
-    sheet.scrollTop = 0;
+    sheetScrollEl().scrollTop = 0;
     lockSheetScroll(true);
     requestAnimationFrame(() => { sheet.classList.add('open'); backdrop.classList.add('open'); });
     syncMiniMap(null);
@@ -6774,20 +5486,60 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function refreshStopLog() {
     if (typeof stopLogOpen === 'function' && stopLogOpen()) renderStopLog();
   }
+  function applyQuickDone(day, s, on) {
+    if (on) {
+      setStopDone(day, s, true);
+      clearSkip(routeStopId(day, s));
+    } else setStopDone(day, s, false);
+    renderDay();
+    if (mapView.syncNow) mapView.syncNow();
+    else if (mapView.sync) mapView.sync();
+    maybeShowRouteSummary(day);
+    renderGradeCard(document.getElementById('routeGrade'));
+    refreshStopLog();
+  }
+  function openStopFromLog(day, leg, s) {
+    closeStopLog();
+    const p = plotPoint(s);
+    openRouteCard({ kind: 'route', day: day, leg: leg, s: s, lat: p ? p.lat : s.lat, lng: p ? p.lng : s.lng });
+  }
   function renderStopLog() {
     const box = document.getElementById('stopLogRows');
     const day = stopLogDay();
     if (!box) return;
+    const keepScroll = box.scrollTop;
     box.innerHTML = '';
     if (!day) {
       box.innerHTML = '<div class="stoplogdetail">Failures Only shows failure pins. Pick a day to see that day\'s stops.</div>';
       return;
     }
     day.legs.forEach(leg => leg.stops.forEach(s => {
+      const item = document.createElement('div');
+      item.className = 'stoplogitem';
+      const line = document.createElement('div');
+      line.className = 'stoplogline';
+      const doneLabel = document.createElement('label');
+      doneLabel.className = 'stoplogdone';
+      const doneBox = document.createElement('input');
+      doneBox.type = 'checkbox';
+      doneBox.checked = stopDone(day, s);
+      doneBox.setAttribute('aria-label', 'Done stop ' + s.n);
+      doneBox.addEventListener('click', ev => ev.stopPropagation());
+      doneBox.addEventListener('change', () => applyQuickDone(day, s, doneBox.checked));
+      doneLabel.appendChild(doneBox);
+      doneLabel.appendChild(document.createTextNode('Done'));
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'stoplogrow';
       row.textContent = '#' + s.n + ' ' + (s.anchor || niceLabel(s.label)) + ' · ' + stopLogStatus(day, s);
+      const openBtn = document.createElement('button');
+      openBtn.type = 'button';
+      openBtn.className = 'btn stoplogopen';
+      openBtn.textContent = 'Open Stop';
+      openBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        openStopFromLog(day, leg, s);
+      });
       const detail = document.createElement('div');
       detail.className = 'stoplogdetail';
       detail.hidden = true;
@@ -6805,21 +5557,15 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         if (notes) bits.push('Destination Maneuver Notes: ' + notes);
         bits.push('Status: ' + stopLogStatus(day, s));
         detail.textContent = bits.filter(Boolean).join('\n');
-        const openBtn = document.createElement('button');
-        openBtn.type = 'button';
-        openBtn.className = 'btn';
-        openBtn.textContent = 'Open stop';
-        openBtn.addEventListener('click', ev => {
-          ev.stopPropagation();
-          closeStopLog();
-          const p = plotPoint(s);
-          openRouteCard({ kind: 'route', day: day, leg: leg, s: s, lat: p ? p.lat : s.lat, lng: p ? p.lng : s.lng });
-        });
-        detail.appendChild(openBtn);
       });
-      box.appendChild(row);
-      box.appendChild(detail);
+      line.appendChild(doneLabel);
+      line.appendChild(row);
+      line.appendChild(openBtn);
+      item.appendChild(line);
+      item.appendChild(detail);
+      box.appendChild(item);
     }));
+    box.scrollTop = keepScroll;
   }
   function openStopLog() {
     renderStopLog();
@@ -6869,7 +5615,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   const savedTab = store.get('detour.tab');
   showTab(savedTab === 'route' ? 'route' : 'map');
   handleHash();
-})();
+  document.documentElement.dataset.detourReady = '1';
+}
+loadCaseData().then(startDetourApp).catch(() => {
+  const info = document.getElementById('scanInfo');
+  if (info) info.textContent = 'case data unavailable';
+});
+
 </script>
 </body>
 </html>

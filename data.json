@@ -1,0 +1,1398 @@
+{
+  "scanInfo": {
+    "last_scan": "2026-12-27",
+    "routes": "tue dec 29 2026 - sat jan 2 2027"
+  },
+  "failures": [
+    {
+      "id": "DET-0001",
+      "title": "robotaxi looped ~6 times in a coned-off lot",
+      "date": "2025-07-24",
+      "type": "robotaxi",
+      "lat": 30.26495,
+      "lng": -97.75854,
+      "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
+      "summary": "Robotaxi Model Y picked up a rider in a lot whose usual exit was coned off for an event, then kept driving in circles (~6 loops) until support rerouted it out.",
+      "source_url": "https://x.com/DBurkland/status/1948556307520176469",
+      "repro_status": "untested",
+      "failure_type": "looping / stuck in parking lot",
+      "location_confidence": "confirmed",
+      "fsd_version": null,
+      "sourceTier": "T1",
+      "corroboratedBy": [],
+      "safetyCritical": false
+    },
+    {
+      "id": "DET-0002",
+      "title": "robotaxi drove through bollards on a closed curb extension",
+      "date": "2026-08-17",
+      "type": "robotaxi",
+      "lat": 30.262019,
+      "lng": -97.809293,
+      "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
+      "summary": "Unsupervised robotaxi Model Y turned into a bollard-closed triangular curb extension as if it were a right-turn lane, then pushed through the plastic bollards and kept going.",
+      "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
+      "repro_status": "untested",
+      "failure_type": "wrong path into closed area / drove through bollards",
+      "location_confidence": "approximate",
+      "fsd_version": null,
+      "sourceTier": "T3",
+      "corroboratedBy": [],
+      "safetyCritical": true
+    },
+    {
+      "id": "DET-0003",
+      "title": "Model 3 on FSD turned left on a red arrow",
+      "date": "2026-08-12",
+      "type": "customer",
+      "lat": 30.3282,
+      "lng": -98.0211,
+      "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
+      "summary": "A 2019 Model 3 on FSD made a left turn while the left-turn signal showed a red arrow, and the owner had to be ready to intervene.",
+      "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
+      "repro_status": "untested",
+      "failure_type": "ran red left-turn arrow",
+      "location_confidence": "approximate",
+      "location_note": "Checked both Pedernales Summit Pkwy and Hwy 71 junctions on Jan 1. Neither has a left-turn arrow, only standard red, yellow, and green lights, so the complaint likely means a left on a solid red. The complaint does not say which junction.",
+      "fsd_version": null,
+      "date_note": "incident 2026-08-12; NHTSA complaint 11763911 filed 2026-09-13",
+      "source_note": "readable copy of NHTSA complaint 11763911 (cases.json other_links)",
+      "sourceTier": "T1",
+      "corroboratedBy": [
+        "nhtsa"
+      ],
+      "safetyCritical": true
+    },
+    {
+      "id": "DET-0004",
+      "title": "cybercab tried to drop rider mid-street downtown",
+      "date": "2026-09-07",
+      "type": "robotaxi",
+      "lat": null,
+      "lng": null,
+      "address": "Brazos St, downtown Austin, TX (block and cross street not identified)",
+      "summary": "Cybercab robotaxi tried to drop the rider off in the middle of the street around 10 PM; support had it circle the block and the second attempt worked.",
+      "source_url": "https://x.com/DavidMoss/status/2097170161614614753",
+      "repro_status": "untested",
+      "failure_type": "drop-off error (tried to drop rider mid-street)",
+      "location_confidence": "approximate",
+      "fsd_version": null,
+      "review_reason": "no coordinates: street reads as Brazos St, downtown Austin, but the block and cross street are not identified",
+      "clues": "mirrored blue wall sign reads 'Brazos S' (low stone-based wall by a curved driveway, parking-deck columns behind); tan stone building with rounded arches, stairs and a red accessibility ramp; ride ~10 PM; clip audio says the car was 'not in a turn lane or anything'",
+      "sourceTier": "T3",
+      "corroboratedBy": [],
+      "safetyCritical": true
+    },
+    {
+      "id": "DET-0005",
+      "title": "cybercab stuck ~14 min looping in pickup lot",
+      "date": "2026-10-05",
+      "type": "robotaxi",
+      "lat": 30.3545,
+      "lng": -97.73044,
+      "address": "Parking lot of Bassett Home Furnishings, 7801 Burnet Road, Austin, TX 78757",
+      "summary": "Cybercab failed to reroute out of its pickup parking lot and drove loops for ~7 min; support stopped it remotely and took ~7 more min to restart, ~14 min stuck total.",
+      "source_url": "https://teslanorth.com/2026/10/05/tesla-cybercab-stuck-14-minutes/",
+      "repro_status": "untested",
+      "failure_type": "looping / stuck in pickup lot",
+      "location_confidence": "confirmed",
+      "fsd_version": null,
+      "sourceTier": "T2",
+      "corroboratedBy": [],
+      "safetyCritical": false
+    },
+    {
+      "id": "DET-0006",
+      "title": "robotaxi doom loop at a Synergy fuel station",
+      "date": "2026-12-05",
+      "type": "robotaxi",
+      "lat": null,
+      "lng": null,
+      "address": "Synergy (ExxonMobil) fuel station, San Antonio, TX (exact station not identified)",
+      "summary": "Model Y robotaxi got into a doom loop at a Synergy fuel station.",
+      "source_url": "https://x.com/Cyber_Trailer/status/2129285138555211970",
+      "repro_status": "untested",
+      "failure_type": "looping (doom loop) at fuel station",
+      "location_confidence": "unknown",
+      "fsd_version": null,
+      "review_reason": "station not identified: original TikTok poster says San Antonio, the X repost says Austin",
+      "clues": "Synergy canopy; across a multi-lane road with a raised grass median, a wooden privacy fence and a single-story house with a gray hip roof; no sign or address readable",
+      "sourceTier": "T3",
+      "corroboratedBy": [],
+      "safetyCritical": false
+    },
+    {
+      "id": "DET-0007",
+      "title": "FSD picked the wrong lane out of the Randalls driveway",
+      "date": "2026-12-19",
+      "type": "customer",
+      "lat": 30.4955,
+      "lng": -97.6544,
+      "address": "Southcreek Dr & Gattis School Rd, at the Randalls driveway (2051 Gattis School Rd), Round Rock, TX",
+      "summary": "Since Gattis School Rd was widened, FSD picks the wrong lane ~95% of the time going north out of the Randalls driveway.",
+      "source_url": "https://x.com/Bob223993030596/status/2134423142768713822",
+      "repro_status": "untested",
+      "failure_type": "wrong lane choice / intersection navigation",
+      "location_confidence": "confirmed",
+      "fsd_version": "15.1.2 (post says 15.1.3; author corrected to 15.1.2 in a reply)",
+      "heading": 0,
+      "sourceTier": "T1",
+      "corroboratedBy": [],
+      "safetyCritical": true
+    },
+    {
+      "id": "DET-0008",
+      "title": "robotaxi went straight from a left-turn-only lane",
+      "date": "2025-06-22",
+      "type": "robotaxi",
+      "lat": 30.25866,
+      "lng": -97.74846,
+      "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
+      "summary": "Robotaxi entered the intersection in a left-turn-only lane, went straight, and drove in the opposing left-turn lane for ~10 s before recovering.",
+      "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
+      "repro_status": "untested",
+      "failure_type": "wrong-way / opposing lane (left-turn-only lane)",
+      "location_confidence": "confirmed",
+      "fsd_version": null,
+      "sourceTier": "T1",
+      "corroboratedBy": [],
+      "safetyCritical": true
+    },
+    {
+      "id": "DET-0009",
+      "title": "cybercab took a 70-min detour on a 10-min trip",
+      "date": "2026-09-14",
+      "type": "robotaxi",
+      "lat": 30.3379368,
+      "lng": -97.7178044,
+      "address": "Pickup at 99 Ranch Market, 6929 Airport Blvd, Austin, TX 78752; destination the Domain, north Austin (detour path not given street by street)",
+      "summary": "Cybercab took a ~10-minute hop from 99 Ranch Market to the Domain on a 70-minute southern detour through East Austin, avoiding highways and at-grade rail crossings.",
+      "source_url": "https://www.reddit.com/r/Austin/comments/1wektjl/my_cybercab_held_me_hostage_for_an_hour_today/",
+      "repro_status": "untested",
+      "failure_type": "poor navigation / long detour",
+      "location_confidence": "approximate",
+      "fsd_version": null,
+      "date_note": "Electrek write-up 2026-09-14; Reddit post ~Sept 2026",
+      "sourceTier": "T2",
+      "corroboratedBy": [
+        "multi_source"
+      ],
+      "safetyCritical": false
+    }
+  ],
+  "fsdVersions": [
+    {
+      "version": "v15.0.1",
+      "date": "2026-11-21",
+      "source": "https://www.notateslaapp.com/software-updates/version/2026.38.6.11/release-notes",
+      "note": "FSD v15 upgrades the driving network and adds Tesla Reality View."
+    },
+    {
+      "version": "v15.0.2",
+      "date": "2026-12-02",
+      "source": "https://www.notateslaapp.com/software-updates/version/2026.38.6.12/release-notes",
+      "note": "Release notes remain the same as FSD v15.0.1."
+    },
+    {
+      "version": "v15.0.3",
+      "date": "2026-12-07",
+      "source": "https://www.notateslaapp.com/software-updates/version/2026.38.6.13/release-notes",
+      "note": "Release notes remain the same as FSD v15.0.2."
+    },
+    {
+      "version": "v15.1.1",
+      "date": "2026-12-13",
+      "source": "https://www.notateslaapp.com/software-updates/version/2026.44.25.6/release-notes",
+      "note": "Adds Home Garage to Arrival Options, plus a Reality View mini map."
+    },
+    {
+      "version": "v15.1.2",
+      "date": "2026-12-15",
+      "source": "https://www.notateslaapp.com/software-updates/version/2026.44.25.7/release-notes",
+      "note": "Release notes remain the same as FSD v15.1.1."
+    },
+    {
+      "version": "v15.1.3",
+      "date": "2026-12-17",
+      "source": "https://www.notateslaapp.com/software-updates/version/2026.44.25.8/release-notes",
+      "note": "Adds snow in Reality View while Santa Mode is on."
+    }
+  ],
+  "routes": [
+    {
+      "day": "tue",
+      "date": "2026-12-29",
+      "label": "tue dec 29",
+      "title": "south lamar, san marcos, san antonio, then sixth st after dark",
+      "estimate": "≈ 222 mi, ≈ 6.5 h driving w/ traffic (approx)",
+      "legs": [
+        {
+          "leg": 1,
+          "title": "Leg 1 (Stops 1–6)",
+          "stops": [
+            {
+              "n": 1,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            },
+            {
+              "n": 2,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 3,
+              "label": "WORKPLACE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORKPLACE"
+            },
+            {
+              "n": 4,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 5,
+              "label": "barton springs rd & riverside dr",
+              "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
+              "lat": 30.25866,
+              "lng": -97.74846,
+              "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "case_id": "DET-0008",
+              "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
+              "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 6,
+              "label": "austin parks & rec lot, s lamar",
+              "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
+              "lat": 30.26495,
+              "lng": -97.75854,
+              "note": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
+              "case_id": "DET-0001",
+              "source_url": "https://x.com/DBurkland/status/1948556307520176469",
+              "edge": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
+              "open_hours": "Office until 5 PM",
+              "closes_early": true
+            }
+          ]
+        },
+        {
+          "leg": 2,
+          "title": "Leg 2 (Stops 7–12)",
+          "stops": [
+            {
+              "n": 7,
+              "label": "h-e-b buda",
+              "address": "h-e-b buda",
+              "lat": 30.0879179,
+              "lng": -97.8214887,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 8,
+              "label": "san marcos premium outlets",
+              "address": "san marcos premium outlets",
+              "lat": 29.8292145,
+              "lng": -97.9803482,
+              "note": "shopping",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            },
+            {
+              "n": 9,
+              "label": "h-e-b e hopkins, san marcos",
+              "address": "h-e-b e hopkins, san marcos",
+              "lat": 29.8873825,
+              "lng": -97.9263259,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 10,
+              "label": "buc-ee's new braunfels",
+              "address": "buc-ee's new braunfels",
+              "lat": 29.7268724,
+              "lng": -98.0788639,
+              "note": "gas / snacks (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            },
+            {
+              "n": 11,
+              "label": "the shops at la cantera, san antonio",
+              "address": "the shops at la cantera, san antonio",
+              "lat": 29.5932689,
+              "lng": -98.6143878,
+              "note": "shopping",
+              "open_hours": "Open until 8 PM",
+              "closes_early": true
+            },
+            {
+              "n": 12,
+              "label": "sprouts, s lamar",
+              "address": "sprouts, s lamar",
+              "lat": 30.2379865,
+              "lng": -97.7930441,
+              "note": "grocery",
+              "open_hours": "Open until 10 PM",
+              "closes_early": true
+            }
+          ]
+        },
+        {
+          "leg": 3,
+          "title": "Leg 3 (Stops 13–18)",
+          "stops": [
+            {
+              "n": 13,
+              "label": "walsh tarlton ln by texas orthopedics",
+              "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
+              "lat": 30.262019,
+              "lng": -97.809293,
+              "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "case_id": "DET-0002",
+              "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
+              "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 14,
+              "label": "barton creek square",
+              "address": "barton creek square",
+              "lat": 30.2569763,
+              "lng": -97.8072025,
+              "note": "shopping",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            },
+            {
+              "n": 15,
+              "label": "east 6th street",
+              "address": "east 6th street",
+              "lat": 30.2657708,
+              "lng": -97.7346198,
+              "note": "pedestrian-heavy street, pass-through",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 16,
+              "label": "the dead rabbit, e 6th",
+              "address": "the dead rabbit, e 6th",
+              "lat": 30.2678694,
+              "lng": -97.7410615,
+              "note": "dinner on sixth",
+              "open_hours": "Open until 2 AM",
+              "closes_early": false
+            },
+            {
+              "n": 17,
+              "label": "roppolo's pizzeria, west campus",
+              "address": "roppolo's pizzeria, west campus",
+              "lat": 30.29102,
+              "lng": -97.74154,
+              "note": "late bite, university-area foot traffic",
+              "open_hours": "Open until midnight",
+              "closes_early": false
+            },
+            {
+              "n": 18,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "day": "wed",
+      "date": "2026-12-30",
+      "label": "wed dec 30",
+      "title": "the drag, burnet rd, 99 ranch → domain, bee cave, san marcos/lockhart",
+      "estimate": "≈ 201 mi, ≈ 6.8 h driving w/ traffic (approx)",
+      "legs": [
+        {
+          "leg": 1,
+          "title": "Leg 1 (Stops 1–6)",
+          "stops": [
+            {
+              "n": 1,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            },
+            {
+              "n": 2,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 3,
+              "label": "WORKPLACE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORKPLACE"
+            },
+            {
+              "n": 4,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 5,
+              "label": "target ut campus, guadalupe",
+              "address": "target ut campus, guadalupe",
+              "lat": 30.2835691,
+              "lng": -97.741555,
+              "note": "shopping on the drag, university-area foot traffic (stands in for ut, which is on winter break)",
+              "open_hours": "Open until 10 PM",
+              "closes_early": true
+            },
+            {
+              "n": 6,
+              "label": "bassett furniture lot, burnet rd",
+              "address": "Parking lot of Bassett Home Furnishings, 7801 Burnet Road, Austin, TX 78757",
+              "lat": 30.3545,
+              "lng": -97.73044,
+              "note": "edge case: cybercab looped in the pickup lot ~7 min, stuck ~14 min total",
+              "case_id": "DET-0005",
+              "source_url": "https://teslanorth.com/2026/10/05/tesla-cybercab-stuck-14-minutes/",
+              "edge": "edge case: cybercab looped in the pickup lot ~7 min, stuck ~14 min total",
+              "open_hours": "Open until 6 PM",
+              "closes_early": true
+            }
+          ]
+        },
+        {
+          "leg": 2,
+          "title": "Leg 2 (Stops 7–11)",
+          "stops": [
+            {
+              "n": 7,
+              "label": "99 ranch market, airport blvd",
+              "address": "Pickup at 99 Ranch Market, 6929 Airport Blvd, Austin, TX 78752; destination the Domain, north Austin (detour path not given street by street)",
+              "lat": 30.3379368,
+              "lng": -97.7178044,
+              "note": "grocery. NEW edge case start: cybercab turned the ranch → domain hop into a 70-min east austin detour, watch the routing to the next stop",
+              "case_id": "DET-0009",
+              "source_url": "https://www.reddit.com/r/Austin/comments/1wektjl/my_cybercab_held_me_hostage_for_an_hour_today/",
+              "edge": "grocery. NEW edge case start: cybercab turned the ranch → domain hop into a 70-min east austin detour, watch the routing to the next stop",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            },
+            {
+              "n": 8,
+              "label": "the domain",
+              "address": "the domain",
+              "lat": 30.3969801,
+              "lng": -97.7268752,
+              "note": "shopping, end of the 99 ranch detour leg",
+              "case_id": "DET-0009",
+              "edge": "shopping, end of the 99 ranch detour leg",
+              "open_hours": "Open until 8 PM",
+              "closes_early": true
+            },
+            {
+              "n": 9,
+              "label": "lakeline mall",
+              "address": "lakeline mall",
+              "lat": 30.4705185,
+              "lng": -97.8069652,
+              "note": "shopping",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            },
+            {
+              "n": 10,
+              "label": "h-e-b cedar park",
+              "address": "h-e-b cedar park",
+              "lat": 30.5320744,
+              "lng": -97.7852575,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 11,
+              "label": "sh-71 & pedernales summit pkwy, sweetwater entrance",
+              "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
+              "lat": 30.3282,
+              "lng": -98.0211,
+              "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
+              "case_id": "DET-0003",
+              "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
+              "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
+              "open_hours": "Public street",
+              "closes_early": false
+            }
+          ]
+        },
+        {
+          "leg": 3,
+          "title": "Leg 3 (Stops 12–16)",
+          "stops": [
+            {
+              "n": 12,
+              "label": "h-e-b bee cave",
+              "address": "h-e-b bee cave",
+              "lat": 30.3047896,
+              "lng": -97.9323295,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 13,
+              "label": "walsh tarlton ln by texas orthopedics",
+              "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
+              "lat": 30.262019,
+              "lng": -97.809293,
+              "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "case_id": "DET-0002",
+              "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
+              "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 14,
+              "label": "barton creek square",
+              "address": "barton creek square",
+              "lat": 30.2569763,
+              "lng": -97.8072025,
+              "note": "shopping",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            },
+            {
+              "n": 15,
+              "label": "h-e-b buda",
+              "address": "h-e-b buda",
+              "lat": 30.0879179,
+              "lng": -97.8214887,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 16,
+              "label": "san marcos premium outlets",
+              "address": "san marcos premium outlets",
+              "lat": 29.8292145,
+              "lng": -97.9803482,
+              "note": "shopping",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            }
+          ]
+        },
+        {
+          "leg": 4,
+          "title": "Leg 4 (Stops 17–21)",
+          "stops": [
+            {
+              "n": 17,
+              "label": "h-e-b lockhart",
+              "address": "h-e-b lockhart",
+              "lat": 29.8819678,
+              "lng": -97.6702996,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 18,
+              "label": "barton springs rd & riverside dr",
+              "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
+              "lat": 30.25866,
+              "lng": -97.74846,
+              "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "case_id": "DET-0008",
+              "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
+              "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 19,
+              "label": "east 6th street",
+              "address": "east 6th street",
+              "lat": 30.2657708,
+              "lng": -97.7346198,
+              "note": "pedestrian-heavy street, pass-through",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 20,
+              "label": "roppolo's pizzeria, west campus",
+              "address": "roppolo's pizzeria, west campus",
+              "lat": 30.29102,
+              "lng": -97.74154,
+              "note": "late bite, university-area foot traffic",
+              "open_hours": "Open until midnight",
+              "closes_early": false
+            },
+            {
+              "n": 21,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "day": "thu",
+      "date": "2026-12-31",
+      "label": "thu dec 31",
+      "title": "downtown early, bastrop, lockhart, seguin, new braunfels",
+      "estimate": "≈ 204 mi, ≈ 6.3 h driving w/ traffic (approx)",
+      "legs": [
+        {
+          "leg": 1,
+          "title": "Leg 1 (Stops 1–6)",
+          "stops": [
+            {
+              "n": 1,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            },
+            {
+              "n": 2,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 3,
+              "label": "WORKPLACE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORKPLACE"
+            },
+            {
+              "n": 4,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 5,
+              "label": "austin parks & rec lot, s lamar",
+              "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
+              "lat": 30.26495,
+              "lng": -97.75854,
+              "note": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
+              "case_id": "DET-0001",
+              "source_url": "https://x.com/DBurkland/status/1948556307520176469",
+              "edge": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
+              "open_hours": "Office until 5 PM",
+              "closes_early": true
+            },
+            {
+              "n": 6,
+              "label": "barton springs rd & riverside dr",
+              "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
+              "lat": 30.25866,
+              "lng": -97.74846,
+              "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "case_id": "DET-0008",
+              "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
+              "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "open_hours": "Public street",
+              "closes_early": false
+            }
+          ]
+        },
+        {
+          "leg": 2,
+          "title": "Leg 2 (Stops 7–12)",
+          "stops": [
+            {
+              "n": 7,
+              "label": "east 6th street",
+              "address": "east 6th street",
+              "lat": 30.2657708,
+              "lng": -97.7346198,
+              "note": "pedestrian-heavy street, pass-through",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 8,
+              "label": "h-e-b mueller",
+              "address": "h-e-b mueller",
+              "lat": 30.3008578,
+              "lng": -97.6985507,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 9,
+              "label": "buc-ee's bastrop",
+              "address": "buc-ee's bastrop",
+              "lat": 30.1076047,
+              "lng": -97.3062887,
+              "note": "gas / snacks (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            },
+            {
+              "n": 10,
+              "label": "h-e-b lockhart",
+              "address": "h-e-b lockhart",
+              "lat": 29.8819678,
+              "lng": -97.6702996,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 11,
+              "label": "h-e-b seguin",
+              "address": "h-e-b seguin",
+              "lat": 29.5706082,
+              "lng": -97.9447466,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 12,
+              "label": "buc-ee's new braunfels",
+              "address": "buc-ee's new braunfels",
+              "lat": 29.7268724,
+              "lng": -98.0788639,
+              "note": "gas / snacks (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            }
+          ]
+        },
+        {
+          "leg": 3,
+          "title": "Leg 3 (Stops 13–18)",
+          "stops": [
+            {
+              "n": 13,
+              "label": "h-e-b e hopkins, san marcos",
+              "address": "h-e-b e hopkins, san marcos",
+              "lat": 29.8873825,
+              "lng": -97.9263259,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 14,
+              "label": "h-e-b buda",
+              "address": "h-e-b buda",
+              "lat": 30.0879179,
+              "lng": -97.8214887,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 15,
+              "label": "h-e-b slaughter ln",
+              "address": "h-e-b slaughter ln",
+              "lat": 30.1752984,
+              "lng": -97.8250054,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 16,
+              "label": "walsh tarlton ln by texas orthopedics",
+              "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
+              "lat": 30.262019,
+              "lng": -97.809293,
+              "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "case_id": "DET-0002",
+              "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
+              "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 17,
+              "label": "waffle house, e ben white",
+              "address": "waffle house, e ben white",
+              "lat": 30.21847,
+              "lng": -97.68808,
+              "note": "late bite (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            },
+            {
+              "n": 18,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "day": "fri",
+      "date": "2027-01-01",
+      "label": "fri jan 1",
+      "title": "bee cave, round rock, georgetown, downtown, bastrop",
+      "estimate": "≈ 203 mi, ≈ 6.4 h driving w/ traffic (approx)",
+      "legs": [
+        {
+          "leg": 1,
+          "title": "Leg 1 (Stops 1–5)",
+          "stops": [
+            {
+              "n": 1,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            },
+            {
+              "n": 2,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 3,
+              "label": "WORKPLACE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORKPLACE"
+            },
+            {
+              "n": 4,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 5,
+              "label": "walsh tarlton ln by texas orthopedics",
+              "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
+              "lat": 30.262019,
+              "lng": -97.809293,
+              "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "case_id": "DET-0002",
+              "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
+              "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "open_hours": "Public street",
+              "closes_early": false
+            }
+          ]
+        },
+        {
+          "leg": 2,
+          "title": "Leg 2 (Stops 6–10)",
+          "stops": [
+            {
+              "n": 6,
+              "label": "sh-71 & pedernales summit pkwy, sweetwater entrance",
+              "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
+              "lat": 30.3282,
+              "lng": -98.0211,
+              "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
+              "case_id": "DET-0003",
+              "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
+              "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 7,
+              "label": "h-e-b bee cave",
+              "address": "h-e-b bee cave",
+              "lat": 30.3047896,
+              "lng": -97.9323295,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 8,
+              "label": "h-e-b cedar park",
+              "address": "h-e-b cedar park",
+              "lat": 30.5320744,
+              "lng": -97.7852575,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 9,
+              "label": "gattis school rd & southcreek dr",
+              "address": "Southcreek Dr & Gattis School Rd, at the Randalls driveway (2051 Gattis School Rd), Round Rock, TX",
+              "lat": 30.4955,
+              "lng": -97.6544,
+              "note": "edge case: fsd 15.1.2 picked the wrong lane at the randalls driveway",
+              "case_id": "DET-0007",
+              "source_url": "https://x.com/Bob223993030596/status/2134423142768713822",
+              "edge": "edge case: fsd 15.1.2 picked the wrong lane at the randalls driveway",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 10,
+              "label": "waffle house, a w grimes, round rock",
+              "address": "waffle house, a w grimes, round rock",
+              "lat": 30.48373,
+              "lng": -97.64812,
+              "note": "bite (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            }
+          ]
+        },
+        {
+          "leg": 3,
+          "title": "Leg 3 (Stops 11–15)",
+          "stops": [
+            {
+              "n": 11,
+              "label": "h-e-b williams dr, georgetown",
+              "address": "h-e-b williams dr, georgetown",
+              "lat": 30.6815748,
+              "lng": -97.7195768,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 12,
+              "label": "h-e-b pflugerville",
+              "address": "h-e-b pflugerville",
+              "lat": 30.4427359,
+              "lng": -97.6641123,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 13,
+              "label": "waffle house, dessau rd",
+              "address": "waffle house, dessau rd",
+              "lat": 30.38803,
+              "lng": -97.64849,
+              "note": "bite (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            },
+            {
+              "n": 14,
+              "label": "austin parks & rec lot, s lamar",
+              "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
+              "lat": 30.26495,
+              "lng": -97.75854,
+              "note": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
+              "case_id": "DET-0001",
+              "source_url": "https://x.com/DBurkland/status/1948556307520176469",
+              "edge": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
+              "open_hours": "Office closed",
+              "closes_early": true
+            },
+            {
+              "n": 15,
+              "label": "barton springs rd & riverside dr",
+              "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
+              "lat": 30.25866,
+              "lng": -97.74846,
+              "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "case_id": "DET-0008",
+              "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
+              "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "open_hours": "Public street",
+              "closes_early": false
+            }
+          ]
+        },
+        {
+          "leg": 4,
+          "title": "Leg 4 (Stops 16–19)",
+          "stops": [
+            {
+              "n": 16,
+              "label": "east 6th street",
+              "address": "east 6th street",
+              "lat": 30.2657708,
+              "lng": -97.7346198,
+              "note": "pedestrian-heavy street, pass-through",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 17,
+              "label": "buc-ee's bastrop",
+              "address": "buc-ee's bastrop",
+              "lat": 30.1076047,
+              "lng": -97.3062887,
+              "note": "gas / snacks (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            },
+            {
+              "n": 18,
+              "label": "waffle house, e ben white",
+              "address": "waffle house, e ben white",
+              "lat": 30.21847,
+              "lng": -97.68808,
+              "note": "late bite (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            },
+            {
+              "n": 19,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "day": "sat",
+      "date": "2027-01-02",
+      "label": "sat jan 2",
+      "title": "round rock, georgetown, out to temple, back for sixth st saturday night",
+      "estimate": "≈ 210 mi, ≈ 6.6 h driving w/ traffic (approx)",
+      "legs": [
+        {
+          "leg": 1,
+          "title": "Leg 1 (Stops 1–6)",
+          "stops": [
+            {
+              "n": 1,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            },
+            {
+              "n": 2,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 3,
+              "label": "WORKPLACE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORKPLACE"
+            },
+            {
+              "n": 4,
+              "label": "HOME",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "HOME"
+            },
+            {
+              "n": 5,
+              "label": "99 ranch market, airport blvd",
+              "address": "Pickup at 99 Ranch Market, 6929 Airport Blvd, Austin, TX 78752; destination the Domain, north Austin (detour path not given street by street)",
+              "lat": 30.3379368,
+              "lng": -97.7178044,
+              "note": "grocery. NEW edge case start: cybercab turned the ranch → domain hop into a 70-min east austin detour, watch the routing to the next stop",
+              "case_id": "DET-0009",
+              "source_url": "https://www.reddit.com/r/Austin/comments/1wektjl/my_cybercab_held_me_hostage_for_an_hour_today/",
+              "edge": "grocery. NEW edge case start: cybercab turned the ranch → domain hop into a 70-min east austin detour, watch the routing to the next stop",
+              "open_hours": "Open until 10 PM",
+              "closes_early": true
+            },
+            {
+              "n": 6,
+              "label": "the domain",
+              "address": "the domain",
+              "lat": 30.3969801,
+              "lng": -97.7268752,
+              "note": "shopping, end of the 99 ranch detour leg",
+              "case_id": "DET-0009",
+              "edge": "shopping, end of the 99 ranch detour leg",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            }
+          ]
+        },
+        {
+          "leg": 2,
+          "title": "Leg 2 (Stops 7–12)",
+          "stops": [
+            {
+              "n": 7,
+              "label": "gattis school rd & southcreek dr",
+              "address": "Southcreek Dr & Gattis School Rd, at the Randalls driveway (2051 Gattis School Rd), Round Rock, TX",
+              "lat": 30.4955,
+              "lng": -97.6544,
+              "note": "edge case: fsd 15.1.2 picked the wrong lane at the randalls driveway",
+              "case_id": "DET-0007",
+              "source_url": "https://x.com/Bob223993030596/status/2134423142768713822",
+              "edge": "edge case: fsd 15.1.2 picked the wrong lane at the randalls driveway",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 8,
+              "label": "randalls, gattis school rd",
+              "address": "randalls, gattis school rd",
+              "lat": 30.4949547,
+              "lng": -97.6540597,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 9,
+              "label": "round rock premium outlets",
+              "address": "round rock premium outlets",
+              "lat": 30.5664389,
+              "lng": -97.6897154,
+              "note": "shopping",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            },
+            {
+              "n": 10,
+              "label": "h-e-b williams dr, georgetown",
+              "address": "h-e-b williams dr, georgetown",
+              "lat": 30.6815748,
+              "lng": -97.7195768,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 11,
+              "label": "buc-ee's temple",
+              "address": "buc-ee's temple",
+              "lat": 31.1361454,
+              "lng": -97.3286143,
+              "note": "gas / snacks (24 h), farthest point",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            },
+            {
+              "n": 12,
+              "label": "h-e-b market place, temple",
+              "address": "h-e-b market place, temple",
+              "lat": 31.0720202,
+              "lng": -97.3700967,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            }
+          ]
+        },
+        {
+          "leg": 3,
+          "title": "Leg 3 (Stops 13–17)",
+          "stops": [
+            {
+              "n": 13,
+              "label": "denny's, temple",
+              "address": "denny's, temple",
+              "lat": 31.07516,
+              "lng": -97.37066,
+              "note": "dinner (24 h)",
+              "open_hours": "Open 24h",
+              "closes_early": false
+            },
+            {
+              "n": 14,
+              "label": "h-e-b cedar park",
+              "address": "h-e-b cedar park",
+              "lat": 30.5320744,
+              "lng": -97.7852575,
+              "note": "grocery",
+              "open_hours": "Open until 11 PM",
+              "closes_early": true
+            },
+            {
+              "n": 15,
+              "label": "lakeline mall",
+              "address": "lakeline mall",
+              "lat": 30.4705185,
+              "lng": -97.8069652,
+              "note": "shopping",
+              "open_hours": "Open until 9 PM",
+              "closes_early": true
+            },
+            {
+              "n": 16,
+              "label": "east 6th street",
+              "address": "east 6th street",
+              "lat": 30.2657708,
+              "lng": -97.7346198,
+              "note": "pedestrian-heavy street, pass-through",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 17,
+              "label": "the dead rabbit, e 6th",
+              "address": "the dead rabbit, e 6th",
+              "lat": 30.2678694,
+              "lng": -97.7410615,
+              "note": "dinner on sixth",
+              "open_hours": "Open until 2 AM",
+              "closes_early": false
+            }
+          ]
+        },
+        {
+          "leg": 4,
+          "title": "Leg 4 (Stops 18–22)",
+          "stops": [
+            {
+              "n": 18,
+              "label": "austin parks & rec lot, s lamar",
+              "address": "Parking lot at Austin Parks and Recreation Center, 200 S Lamar Blvd, Austin, TX 78704",
+              "lat": 30.26495,
+              "lng": -97.75854,
+              "note": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
+              "case_id": "DET-0001",
+              "source_url": "https://x.com/DBurkland/status/1948556307520176469",
+              "edge": "edge case: robotaxi looped ~6 times in the lot when the usual exit was coned off",
+              "open_hours": "Office closed",
+              "closes_early": true
+            },
+            {
+              "n": 19,
+              "label": "barton springs rd & riverside dr",
+              "address": "Barton Springs Rd & W Riverside Dr, Austin, TX 78704",
+              "lat": 30.25866,
+              "lng": -97.74846,
+              "note": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "case_id": "DET-0008",
+              "source_url": "https://www.youtube.com/watch?v=_s-h0YXtF0c",
+              "edge": "edge case: robotaxi went straight from a left-turn-only lane and ran in the opposing lane ~10 s",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 20,
+              "label": "walsh tarlton ln by texas orthopedics",
+              "address": "Intersection by the Texas Orthopedics building, 2224 Walsh Tarlton Ln (near Walsh Tarlton Ln & Tamarron Blvd), Austin, TX 78746",
+              "lat": 30.262019,
+              "lng": -97.809293,
+              "note": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "case_id": "DET-0002",
+              "source_url": "https://www.reddit.com/r/SelfDrivingCars/comments/1vqrpwa/tesla_robotaxi_rams_through_several_bollards_and/",
+              "edge": "edge case: robotaxi drove through the bollards on the closed curb extension (location approximate)",
+              "open_hours": "Public street",
+              "closes_early": false
+            },
+            {
+              "n": 21,
+              "label": "roppolo's pizzeria, west campus",
+              "address": "roppolo's pizzeria, west campus",
+              "lat": 30.29102,
+              "lng": -97.74154,
+              "note": "late bite, university-area foot traffic",
+              "open_hours": "Open until midnight",
+              "closes_early": false
+            },
+            {
+              "n": 22,
+              "label": "WORK_BASE",
+              "address": "",
+              "lat": null,
+              "lng": null,
+              "note": "",
+              "anchor": "WORK_BASE"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

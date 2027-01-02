@@ -313,15 +313,19 @@
   .retesttoggle button[aria-pressed="true"][data-pin-retest="still_fails"] { border-color: #ef4444; box-shadow: inset 0 0 0 1px #ef4444; font-weight: 700; }
   .mapmarker.route.retest-passed span { box-shadow: 0 0 0 3px #22c55e; }
   .mapmarker.route.retest-fails span { box-shadow: 0 0 0 3px #ef4444; }
-  .stoplogback { position: absolute; inset: 0; z-index: 8; background: rgba(0,0,0,.28); }
+  .stoplogback { position: fixed; inset: 0; z-index: 36; background: rgba(0,0,0,.28); }
   .stoplogback[hidden], .stoplog[hidden] { display: none; }
-  .stoplog { position: absolute; top: 8px; right: 8px; z-index: 9; width: min(320px, calc(100% - 72px)); max-height: 70vh; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; background: #121821; border: 1px solid var(--line); border-radius: 12px; }
-  .stoploghead { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; background: #121821; border-bottom: 1px solid var(--line); }
-  .stoploghead button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 22px; }
+  .stoplog { position: fixed; top: max(8px, env(safe-area-inset-top)); right: 8px; z-index: 37; width: min(320px, calc(100% - 56px)); max-height: 75vh; display: flex; flex-direction: column; overflow: hidden; background: #121821; border: 1px solid var(--line); border-radius: 12px; }
+  .stoploghead { position: sticky; top: 0; z-index: 1; flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 6px 6px 12px; background: #121821; border-bottom: 1px solid var(--line); }
+  .stoploghead button { width: 44px; height: 44px; min-width: 44px; min-height: 44px; border: 0; border-radius: 50%; background: var(--panel2); color: var(--text); font-size: 22px; }
+  #stopLogRows { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; min-height: 0; }
   .stoplogrow { width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); padding: 10px 12px; min-height: 44px; }
   .stoplogdetail { padding: 0 12px 10px; color: var(--muted); font-size: 13px; white-space: pre-wrap; }
+  .addstopbtn { width: 100%; min-height: 44px; margin: 10px 0; }
+  .gradestars { font-size: 28px; letter-spacing: 2px; color: #fbbf24; line-height: 1.2; }
+  .gradeplaceholder { padding: 12px; }
   @media (max-width: 420px) {
-    .stoplog { width: calc(100% - 56px); }
+    .stoplog { width: calc(100% - 48px); }
   }
   .timeline .trow { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .timeline button { border: 1px solid var(--line); background: rgba(18,24,33,.9); color: var(--text); border-radius: 9px; min-height: 36px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
@@ -414,6 +418,7 @@
       <div class="mapbtns">
         <button id="btnResetView" type="button">Reset View</button>
         <button id="btnStopLog" type="button">Stop log</button>
+        <button id="btnAddStopMap" type="button">+ Add Pin / Stop</button>
       </div>
       <div class="stoplogback" id="stopLogBack" hidden></div>
       <div class="stoplog" id="stopLog" hidden>
@@ -462,6 +467,8 @@
     <div class="daybar" id="daybar" role="group" aria-label="route day"></div>
     <div class="dayhead" id="dayhead"></div>
     <div class="legs" id="legs"></div>
+    <button class="btn primary addstopbtn" id="btnAddStopRoute" type="button">+ Add Pin / Stop</button>
+    <div class="gradecard" id="routeGrade"></div>
     <div class="resetwrap"><button id="btnReset" type="button">Reset Checkboxes</button></div>
     <details class="backup" id="backup">
       <summary><span>Backup: Export / Import</span></summary>
@@ -573,7 +580,7 @@ const FAILURES_DATA = [
   "repro_status": "untested",
   "failure_type": "ran red left-turn arrow",
   "location_confidence": "approximate",
-  "location_note": "The complaint does not say which junction. The northwest end has no left-turn arrow.",
+  "location_note": "Checked both Pedernales Summit Pkwy and Hwy 71 junctions on Jan 1. Neither has a left-turn arrow, only standard red, yellow, and green lights, so the complaint likely means a left on a solid red. The complaint does not say which junction.",
   "fsd_version": null,
   "date_note": "incident 2026-08-12; NHTSA complaint 11763911 filed 2026-09-13",
   "source_note": "readable copy of NHTSA complaint 11763911 (cases.json other_links)",
@@ -1055,10 +1062,10 @@ const ROUTE_LEGS = [
       "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
       "lat": 30.3282,
       "lng": -98.0211,
-      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). The complaint does not say which junction. The northwest end has no left-turn arrow.",
+      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
       "case_id": "DET-0003",
       "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
-      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). The complaint does not say which junction. The northwest end has no left-turn arrow.",
+      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
       "open_hours": "Public street",
       "closes_early": false
      }
@@ -1466,10 +1473,10 @@ const ROUTE_LEGS = [
       "address": "SH-71 & Pedernales Summit Pkwy (Sweetwater entrance), Austin (Bee Cave area), TX 78738",
       "lat": 30.3282,
       "lng": -98.0211,
-      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). The complaint does not say which junction. The northwest end has no left-turn arrow.",
+      "note": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
       "case_id": "DET-0003",
       "source_url": "https://cardog.app/us/tools/complaints/report/11763911",
-      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). The complaint does not say which junction. The northwest end has no left-turn arrow.",
+      "edge": "edge case: fsd turned left on a red arrow (nhtsa complaint, no video). Neither junction has a left-turn arrow. The complaint does not say which junction.",
       "open_hours": "Public street",
       "closes_early": false
      },
@@ -1908,7 +1915,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   let gradeVersion = 0;
   function gradeKeyTouches(k) {
     k = String(k || '');
-    return k.indexOf('detourNotes:') === 0 || k.indexOf('detourTripComment:') === 0 || k.indexOf('detourSkip:') === 0 || k.indexOf('detour.done.') === 0 || k.indexOf('detourCustomDone:') === 0 || k === 'detourCustomPins' || k === 'detour.retests' || k.indexOf('detour.status.') === 0 || k.indexOf('detour.pinRetest:') === 0;
+    return k.indexOf('detourNotes:') === 0 || k.indexOf('detourTripComment:') === 0 || k.indexOf('detourSkip:') === 0 || k.indexOf('detour.done.') === 0 || k.indexOf('detourCustomDone:') === 0 || k === 'detourCustomPins' || k === 'detour.retests' || k.indexOf('detour.status.') === 0 || k.indexOf('detour.pinRetest:') === 0 || k.indexOf('detour.extraStops:') === 0;
   }
   function bumpGrade(k) {
     if (gradeKeyTouches(k)) gradeVersion++;
@@ -2935,6 +2942,17 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const all = day.legs.reduce((a, l) => a.concat(l.stops), []);
     return all.length > 0 && all.every(s => stopDone(day, s) || stopSkipped(day, s));
   }
+  function starText(score) {
+    if (score == null || !isFinite(Number(score))) return '☆☆☆☆☆';
+    const stars = Math.round((Number(score) / 2) * 2) / 2;
+    let out = '';
+    for (let i = 1; i <= 5; i++) {
+      if (stars >= i) out += '★';
+      else if (stars >= i - 0.5) out += '⯨';
+      else out += '☆';
+    }
+    return out;
+  }
   function summarizeVisited(pins) {
     const avg = key => pins.length ? Math.round((pins.reduce((a, p) => a + p[key], 0) / pins.length) * 10) / 10 : null;
     const chips = {};
@@ -3066,8 +3084,22 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function renderGradeCard(target) {
     if (!target) return;
     const weighted = store.get(TRIP_WEIGHTED_KEY) === '1';
-    const day = selectedRouteDay();
+    const day = target.id === 'routeGrade' ? (ROUTE_LEGS.find(d => d.date === currentDay) || ROUTE_LEGS[0]) : selectedRouteDay();
     const recap = routeRecap(day);
+    const allStops = day ? day.legs.reduce((a, l) => a.concat(l.stops), []) : [];
+    const left = allStops.filter(s => !(stopDone(day, s) || stopSkipped(day, s))).length;
+    if (day && allStops.length && left) {
+      target.innerHTML = '<div class="k">End-of-Shift Route Summary Grade</div><div class="gradeplaceholder">' + left + '/' + allStops.length + ' stops left</div>' +
+        '<button type="button" class="btn" data-open-summary>Open route summary</button>';
+      const openEarly = target.querySelector('[data-open-summary]');
+      if (openEarly) openEarly.addEventListener('click', () => {
+        const pop = document.getElementById('routeSummaryPop');
+        if (!pop) return;
+        pop.hidden = false;
+        renderGradeCard(document.getElementById('routeSummaryPopBody'));
+      });
+      return;
+    }
     const pins = visitedPins(day);
     const confirmed = pins.filter(p => p.confirmed);
     const unverified = pins.filter(p => !p.confirmed);
@@ -3093,9 +3125,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const best = scored.slice().sort((a, b) => b.overall - a.overall || String(a.date).localeCompare(String(b.date)))[0];
       const worst = scored.slice().sort((a, b) => a.overall - b.overall || String(a.date).localeCompare(String(b.date)))[0];
       const shown = override != null && isFinite(override) ? clampScore(override) : headline.overall;
-      target.innerHTML = '<div class="k">Route Summary Grade</div>' +
+      target.innerHTML = '<div class="k">End-of-Shift Route Summary Grade</div>' +
+        '<div class="gradestars" aria-label="overall stars">' + starText(shown) + '</div>' +
+        '<div class="statline">Overall: ' + (shown == null ? '—' : shown) + ' / 10 · auto ' + (headline.overall == null ? '—' : headline.overall) + (override != null && isFinite(override) ? ' · override ' + clampScore(override) : '') + ' · ' + headline.pins.length + ' visited</div>' +
         '<label class="closeafter"><input type="checkbox" class="gradeWeighted"' + (weighted ? ' checked' : '') + '> Weighted by T1/Corroborated</label>' +
-        '<div class="statline">Overall: ' + (shown == null ? '—' : shown) + ' · auto ' + (headline.overall == null ? '—' : headline.overall) + (override != null && isFinite(override) ? ' · override ' + clampScore(override) : '') + ' · ' + headline.pins.length + ' visited</div>' +
         '<div class="statline">Stationary Behavior: ' + headline.stationary + '</div>' +
         '<div class="statline">Low Speed Behavior: ' + headline.lowSpeed + '</div>' +
         '<div class="statline">High Speed Behavior: ' + headline.highSpeed + '</div>' +
@@ -3121,6 +3154,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (toggle.checked) store.set(TRIP_WEIGHTED_KEY, '1');
       else store.del(TRIP_WEIGHTED_KEY);
       renderGradeCard(document.getElementById('statsGrade'));
+      renderGradeCard(document.getElementById('routeGrade'));
       renderGradeCard(document.getElementById('routeSummaryPopBody'));
     });
     target.querySelectorAll('[data-recap]').forEach(btn => btn.addEventListener('click', () => openPinById(btn.dataset.recap)));
@@ -3136,11 +3170,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const n = Number(overrideInput.value);
       if (isFinite(n)) store.set('detourRouteOverride', String(clampScore(n)));
       renderGradeCard(document.getElementById('statsGrade'));
+      renderGradeCard(document.getElementById('routeGrade'));
     });
     const reset = target.querySelector('[data-reset-override]');
     if (reset) reset.addEventListener('click', () => {
       store.del('detourRouteOverride');
       renderGradeCard(document.getElementById('statsGrade'));
+      renderGradeCard(document.getElementById('routeGrade'));
       renderGradeCard(document.getElementById('routeSummaryPopBody'));
     });
   }
@@ -4546,7 +4582,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       retestRowMarkup(s) +
       '<label class="done donebox"><input type="checkbox" id="routeCardDone"' + (done ? ' checked' : '') + '> Done</label>' +
       skipControlsMarkup(routeStopId(day, s)) +
+      (s.extra ? '<button class="btn" type="button" id="routeCardDelete">Delete extra stop</button>' : '') +
       '<label class="closeafter"><input type="checkbox" id="closeAfterDone"' + (store.get(CLOSE_AFTER_DONE_KEY) === '1' ? ' checked' : '') + '> Close after Done</label></div>');
+    const del = body.querySelector('#routeCardDelete');
+    if (del) del.addEventListener('click', () => { deleteExtraStop(day, s.n); closeSheet(); });
     body.querySelector('#routeCardCopy').addEventListener('click', () => copyStop(s));
     const missing = body.querySelector('#routeCardMissing');
     if (missing) missing.addEventListener('click', () => { closeSheet(); showTab('route'); promptAnchors(); });
@@ -5407,6 +5446,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     });
 
     map.on('click', ev => {
+      if (extraDropDay) {
+        placeExtraStop(extraDropDay, { name: 'Dropped pin', address: fmt(ev.lngLat.lat, ev.lngLat.lng), lat: ev.lngLat.lat, lng: ev.lngLat.lng });
+        extraDropDay = null;
+        return;
+      }
       if (spiderOpen) {
         const hits = hitFailures(ev.point);
         if (!hits.length) { clearSpider(); syncClusterRings(); return; }
@@ -5663,10 +5707,16 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
             '<button class="btn" type="button" data-copy="' + s.n + '">Copy</button>' +
             pin +
             '<label class="done"><input type="checkbox" data-done="' + s.n + '"' + (done ? ' checked' : '') + '> Done</label>' +
+            (s.extra ? '<button class="btn" type="button" data-delete-extra="' + s.n + '">Delete</button>' : '') +
           '</div></div></div>';
       });
       card.innerHTML = html;
       card.addEventListener('click', ev => {
+        const delExtra = ev.target.closest('[data-delete-extra]');
+        if (delExtra) {
+          deleteExtraStop(day, Number(delExtra.dataset.deleteExtra));
+          return;
+        }
         const openStop = ev.target.closest('[data-open-stop]');
         if (openStop) {
           const stop = leg.stops.find(x => x.n === Number(openStop.dataset.openStop));
@@ -5699,6 +5749,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     renderNext();
     scheduleMapWork();
     maybeShowRouteSummary(day);
+    renderGradeCard(document.getElementById('routeGrade'));
   }
   function updateProgress(day) {
     renderNext();
@@ -6077,6 +6128,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       regEl.appendChild(rb);
     }
     renderGradeCard(document.getElementById('statsGrade'));
+    renderGradeCard(document.getElementById('routeGrade'));
   }
   function searchHits(q) {
     q = String(q || '').trim().toLowerCase();
@@ -6319,22 +6371,143 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   });
 
   // ---------- boot ----------
+  let stopLogHistory = false;
+  let extraDropDay = null;
+  function extraStopKey(day) { return 'detour.extraStops:' + shiftDate() + ':' + day.date; }
+  function readExtraStops(day) {
+    try {
+      const rows = JSON.parse(store.get(extraStopKey(day)) || '[]');
+      return Array.isArray(rows) ? rows : [];
+    } catch (e) { return []; }
+  }
+  function writeExtraStops(day, rows) {
+    store.set(extraStopKey(day), JSON.stringify(rows));
+  }
+  function applyExtraStops(day) {
+    if (!day) return;
+    day.legs.forEach(leg => { leg.stops = leg.stops.filter(s => !s.extra); });
+    const extras = readExtraStops(day);
+    if (!extras.length || !day.legs.length) return;
+    const leg = day.legs[day.legs.length - 1];
+    extras.forEach(row => {
+      if (!row || !hasCoords(row.lat, row.lng)) return;
+      leg.stops.push({
+        n: row.n,
+        label: row.label || row.address || 'extra stop',
+        address: row.address || row.label || '',
+        lat: row.lat,
+        lng: row.lng,
+        note: 'extra stop',
+        extra: true,
+        open_hours: '',
+        closes_early: false
+      });
+    });
+  }
+  function applyAllExtraStops() { ROUTE_LEGS.forEach(applyExtraStops); }
+  function nextStopNumber(day) {
+    let max = 0;
+    day.legs.forEach(leg => leg.stops.forEach(s => { if (s.n > max) max = s.n; }));
+    return max + 1;
+  }
+  function placeExtraStop(day, hit) {
+    if (!day || !hit || !hasCoords(hit.lat, hit.lng) || !inTexasBox(hit.lat, hit.lng)) { toast('pick a place in Texas'); return; }
+    applyExtraStops(day);
+    const rows = readExtraStops(day);
+    const n = nextStopNumber(day);
+    rows.push({ n: n, label: String(hit.name || hit.address || 'extra stop').slice(0, 80), address: String(hit.address || hit.line2 || hit.name || '').slice(0, 160), lat: Number(hit.lat), lng: Number(hit.lng) });
+    writeExtraStops(day, rows);
+    applyExtraStops(day);
+    currentDay = day.date;
+    renderDaybar(); renderDay();
+    if (mapView.sync) mapView.sync();
+    toast('added stop #' + n);
+  }
+  function deleteExtraStop(day, n) {
+    const rows = readExtraStops(day).filter(row => row.n !== n);
+    writeExtraStops(day, rows);
+    const id = 'stop:' + day.date + ':' + n;
+    store.del(noteStorageKey(id));
+    store.del(commentKey(id));
+    clearSkip(id);
+    setStopDone(day, { n: n }, false);
+    applyExtraStops(day);
+    renderDay();
+    if (mapView.sync) mapView.sync();
+    toast('extra stop deleted');
+  }
+  function addStopDay() {
+    return mapSelectedDay() || ROUTE_LEGS.find(d => d.date === currentDay) || ROUTE_LEGS[0];
+  }
+  function openAddStop() {
+    const day = addStopDay();
+    if (!day) { toast('pick a route day first'); return; }
+    const body = showMapSheet(
+      '<h2 id="sheetTitle">+ Add Pin / Stop</h2>' +
+      '<div class="muted small">Adds a stop to ' + esc(day.label) + ' only.</div>' +
+      '<div class="skipsearch"><input id="addStopSearch" type="search" maxlength="80" placeholder="address or business name" autocomplete="off"></div>' +
+      '<div class="skipresults" id="addStopResults"></div>' +
+      '<button class="btn" type="button" id="btnDropStop">Drop pin on map</button>');
+    const input = body.querySelector('#addStopSearch');
+    const results = body.querySelector('#addStopResults');
+    let timer = 0;
+    let hits = anchorReplacementHits('').concat([]);
+    function paint(list) {
+      hits = list;
+      results.innerHTML = list.map((hit, i) => '<button type="button" class="skiphit" data-addhit="' + i + '"><span class="hitname">' + esc(hit.name) + '</span><span class="hitmeta">' + esc(hit.line2 || '') + '</span></button>').join('') || '<div class="skipstatus">No matches found</div>';
+      results.querySelectorAll('[data-addhit]').forEach(btn => btn.addEventListener('click', () => {
+        const hit = hits[Number(btn.dataset.addhit)];
+        closeSheet();
+        placeExtraStop(day, { name: hit.name, address: hit.line2 || hit.name, lat: hit.lat, lng: hit.lng });
+      }));
+    }
+    paint(anchorReplacementHits(''));
+    input.addEventListener('input', () => {
+      clearTimeout(timer);
+      const q = input.value.trim();
+      if (q.length < 2) { paint(anchorReplacementHits('')); return; }
+      timer = setTimeout(async () => {
+        const local = anchorReplacementHits('').concat(localReplacementHits(q, ''));
+        paint(local);
+        try {
+          const geo = await geocodeTexas(q, null, undefined);
+          paint(dedupeHits(local.concat(geo)));
+        } catch (e) {
+          if (!local.length) results.innerHTML = '<div class="skipstatus">Search unavailable — try again</div>';
+        }
+      }, 280);
+    });
+    body.querySelector('#btnDropStop').addEventListener('click', () => {
+      closeSheet();
+      extraDropDay = day;
+      showTab('map');
+      toast('tap the map to place the stop');
+    });
+    setTimeout(() => input.focus(), 40);
+  }
   function stopLogOpen() {
     const panel = document.getElementById('stopLog');
     return !!(panel && !panel.hidden);
   }
-  function closeStopLog() {
+  function closeStopLog(fromPop) {
     const panel = document.getElementById('stopLog');
     const back = document.getElementById('stopLogBack');
     if (panel) panel.hidden = true;
     if (back) back.hidden = true;
+    lockSheetScroll(false);
+    if (stopLogHistory && !fromPop) {
+      stopLogHistory = false;
+      history.back();
+    } else {
+      stopLogHistory = false;
+    }
   }
   function stopLogDay() {
     return mapSelectedDay();
   }
   function stopLogStatus(day, s) {
     const rec = readSkip(routeStopId(day, s));
-    if (rec && rec.redirectedToPinId) return 'Replaced with ' + pinName(rec.redirectedToPinId);
+    if (rec && rec.redirectedToPinId) return 'Replaced';
     if (rec) return 'Skipped · N/A';
     const retest = s.case_id ? readPinRetest(s.case_id) : null;
     if (retest) return retest.result === 'passed' ? 'Passed' : 'Still Fails';
@@ -6354,7 +6527,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const row = document.createElement('button');
       row.type = 'button';
       row.className = 'stoplogrow';
-      row.textContent = '#' + s.n + ' ' + (s.anchor || niceLabel(s.label));
+      row.textContent = '#' + s.n + ' ' + (s.anchor || niceLabel(s.label)) + ' · ' + stopLogStatus(day, s);
       const detail = document.createElement('div');
       detail.className = 'stoplogdetail';
       detail.hidden = true;
@@ -6392,7 +6565,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     renderStopLog();
     document.getElementById('stopLog').hidden = false;
     document.getElementById('stopLogBack').hidden = false;
-    document.getElementById('stopLog').scrollTop = 0;
+    document.getElementById('stopLogRows').scrollTop = 0;
+    lockSheetScroll(true);
+    if (!stopLogHistory) {
+      history.pushState({ detourStopLog: 1 }, '');
+      stopLogHistory = true;
+    }
   }
   function bindStopLog() {
     const panel = document.getElementById('stopLog');
@@ -6400,13 +6578,19 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const closeBtn = document.getElementById('stopLogClose');
     const back = document.getElementById('stopLogBack');
     if (openBtn) openBtn.addEventListener('click', openStopLog);
-    if (closeBtn) closeBtn.addEventListener('click', closeStopLog);
-    if (back) back.addEventListener('click', closeStopLog);
+    if (closeBtn) closeBtn.addEventListener('click', () => closeStopLog());
+    if (back) back.addEventListener('click', () => closeStopLog());
+    const addMap = document.getElementById('btnAddStopMap');
+    const addRoute = document.getElementById('btnAddStopRoute');
+    if (addMap) addMap.addEventListener('click', openAddStop);
+    if (addRoute) addRoute.addEventListener('click', openAddStop);
+    window.addEventListener('popstate', () => { if (stopLogOpen()) closeStopLog(true); });
     if (!panel) return;
     ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointermove', 'wheel'].forEach(type => {
       panel.addEventListener(type, ev => ev.stopPropagation(), { passive: true });
     });
   }
+  applyAllExtraStops();
   bindStopLog();
   migrateRouteShiftState();
   migratePinScope();

@@ -293,7 +293,12 @@
   .skipresults button, .skiphit { display: grid; gap: 2px; width: 100%; text-align: left; min-height: 44px; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: var(--text); }
   .skipresults button[aria-selected="true"], .skiphit[aria-selected="true"] { background: var(--panel2); }
   .hitname { font-weight: 600; }
-  .hitmeta { color: var(--muted); font-size: 12px; }
+  .hitmeta, .hitaddr, .hitdist { color: var(--muted); font-size: 12px; white-space: normal; overflow-wrap: anywhere; }
+  .hitaddr { color: var(--text); }
+  #skipPreview { padding: 10px 12px 14px; display: grid; gap: 8px; }
+  #skipPreview[hidden] { display: none; }
+  #skipPreviewMap { width: 100%; height: 180px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  #skipPreview .btn { min-height: 44px; }
   .skipstatus { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 10px; color: var(--muted); }
   .skipspin { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: skipspin .7s linear infinite; }
   @keyframes skipspin { to { transform: rotate(360deg); } }
@@ -495,6 +500,12 @@
   <div class="skippickerpanel" id="skipPickerPanel" role="dialog" aria-label="replacement picker">
     <div class="skippickerhead"><span>Replacement</span><button type="button" id="skipPickerClose" aria-label="close replacement picker">×</button></div>
     <div class="skipresults" id="skipResults" role="listbox"></div>
+    <div id="skipPreview" hidden>
+      <div id="skipPreviewMap" role="application" aria-label="location preview map"></div>
+      <div id="skipPreviewText"></div>
+      <button type="button" class="btn primary" id="btnUseLocation">Use This Location</button>
+      <button type="button" class="btn" id="btnBackResults">Back to results</button>
+    </div>
   </div>
 </div>
 <aside class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle" hidden>
@@ -3338,6 +3349,16 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     picker._bound = true;
     if (closeBtn) closeBtn.addEventListener('click', closeSkipPicker);
     if (back) back.addEventListener('click', closeSkipPicker);
+    const useBtn = document.getElementById('btnUseLocation');
+    const backResults = document.getElementById('btnBackResults');
+    if (useBtn) useBtn.addEventListener('click', confirmPreviewHit);
+    if (backResults) backResults.addEventListener('click', () => {
+      const preview = document.getElementById('skipPreview');
+      const results = document.getElementById('skipResults');
+      if (preview) preview.hidden = true;
+      if (results) results.hidden = false;
+      previewHit = null;
+    });
     ['touchstart', 'touchmove', 'touchend', 'pointerdown', 'pointermove', 'wheel'].forEach(type => {
       picker.addEventListener(type, ev => ev.stopPropagation(), { passive: true });
     });
@@ -4242,6 +4263,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         id: 'anchor:' + name,
         name: name,
         line2: [saved, point ? milesFrom(origin, point.lat, point.lng) : '', 'yours'].filter(Boolean).join(' · '),
+        address: saved,
+        distance: point ? milesFrom(origin, point.lat, point.lng) : '',
         kind: 'local',
         lat: point ? point.lat : 0,
         lng: point ? point.lng : 0
@@ -4257,28 +4280,58 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         const id = routeStopId(day, s);
         if (id === exceptId) return;
         const blob = [s.label, s.address, day.label].join(' ');
-        if (fuzzyTextMatch(blob, q)) hits.push({ id: id, name: niceLabel(s.label), line2: [s.address || day.label, milesFrom(origin, s.lat, s.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: s.lat, lng: s.lng });
+        if (fuzzyTextMatch(blob, q)) hits.push({ id: id, name: niceLabel(s.label), address: s.address || '', distance: milesFrom(origin, s.lat, s.lng), line2: [s.address || day.label, milesFrom(origin, s.lat, s.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: s.lat, lng: s.lng });
       }));
     });
     FAILURES_DATA.forEach(f => {
       if (!hasCoords(f.lat, f.lng)) return;
       const blob = [f.id, f.title, f.address].join(' ');
-      if (fuzzyTextMatch(blob, q)) hits.push({ id: f.id, name: f.title, line2: [f.address || 'Texas', milesFrom(origin, f.lat, f.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: f.lat, lng: f.lng });
+      if (fuzzyTextMatch(blob, q)) hits.push({ id: f.id, name: f.title, address: f.address || '', distance: milesFrom(origin, f.lat, f.lng), line2: [f.address || 'Texas', milesFrom(origin, f.lat, f.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: f.lat, lng: f.lng });
     });
     readCustomPins().forEach(p => {
       const id = 'custom:' + p.id;
       if (id === exceptId) return;
-      if (fuzzyTextMatch(p.name, q)) hits.push({ id: id, name: p.name, line2: ['personal pin', milesFrom(origin, p.lat, p.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: p.lat, lng: p.lng });
+      if (fuzzyTextMatch(p.name, q)) hits.push({ id: id, name: p.name, address: '', city: 'personal pin', distance: milesFrom(origin, p.lat, p.lng), line2: ['personal pin', milesFrom(origin, p.lat, p.lng), 'yours'].filter(Boolean).join(' · '), kind: 'local', lat: p.lat, lng: p.lng });
     });
-    return hits.slice(0, 8);
+    return hits.slice(0, 10);
+  }
+  function hitMeters(a, b) {
+    if (!a || !b || !isFinite(a.lat) || !isFinite(b.lat)) return Infinity;
+    const toRad = d => d * Math.PI / 180;
+    const dLat = toRad(b.lat - a.lat);
+    const dLng = toRad(b.lng - a.lng);
+    const h = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+    return 6371000 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
   }
   function dedupeHits(hits) {
     const out = [];
     hits.forEach(hit => {
-      const dup = out.some(prev => String(prev.name || '').toLowerCase() === String(hit.name || '').toLowerCase() && Math.abs(prev.lat - hit.lat) < 0.002 && Math.abs(prev.lng - hit.lng) < 0.002);
+      const addr = String(hit.address || '').trim().toLowerCase();
+      const dup = out.some(prev => {
+        const prevAddr = String(prev.address || '').trim().toLowerCase();
+        if (addr && prevAddr && addr === prevAddr) return true;
+        return hitMeters(prev, hit) <= 30;
+      });
       if (!dup) out.push(hit);
     });
     return out;
+  }
+  function sortHitsByDistance(hits, origin) {
+    return hits.slice().sort((a, b) => hitMeters(origin || a, a) - hitMeters(origin || b, b));
+  }
+  function hitAddressText(hit) {
+    const address = String(hit.address || '').trim();
+    if (address) return address;
+    const fallback = [hit.city, hit.postcode].filter(Boolean).join(', ');
+    return (fallback ? fallback + ' · ' : '') + 'address not listed';
+  }
+  function hitCardHtml(hit, i, attr) {
+    const dist = hit.distance || '';
+    return '<button type="button" class="skiphit" role="option" ' + attr + '="' + i + '" aria-selected="false">' +
+      '<span class="hitname">' + esc(hit.name) + '</span>' +
+      '<span class="hitaddr">' + esc(hitAddressText(hit)) + '</span>' +
+      '<span class="hitdist">' + esc([dist, hit.kind === 'local' ? 'yours' : '', 'Preview / Select'].filter(Boolean).join(' · ')) + '</span>' +
+      '</button>';
   }
   let skipSearchTimer = 0;
   let skipSearchSeq = 0;
@@ -4312,7 +4365,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       } else if (ev.key === 'Enter') {
         ev.preventDefault();
         const hit = skipSearchHits[skipSearchIndex >= 0 ? skipSearchIndex : 0];
-        if (hit) chooseSkipHit(id, hit, onChange);
+        if (hit) previewSkipHit(hit);
       }
     });
   }
@@ -4328,6 +4381,9 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function closeSkipPicker() {
     const picker = document.getElementById('skipPicker');
     if (picker) picker.hidden = true;
+    const preview = document.getElementById('skipPreview');
+    if (preview) preview.hidden = true;
+    previewHit = null;
     const input = document.getElementById('skipSearch');
     if (input) input.setAttribute('aria-expanded', 'false');
   }
@@ -4345,7 +4401,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     skipSearchIndex = skipSearchHits.length ? 0 : -1;
     renderSkipHits(skipSearchHits);
     document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
-      btn.addEventListener('click', () => chooseSkipHit(id, skipSearchHits[Number(btn.dataset.hit)], onChange));
+      btn.addEventListener('click', () => previewSkipHit(skipSearchHits[Number(btn.dataset.hit)]));
     });
   }
   function renderSkipHits(hits, status) {
@@ -4368,7 +4424,42 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       box.innerHTML = '<div class="skipstatus">No matches found</div>';
       return;
     }
-    box.innerHTML = hits.map((hit, i) => '<button type="button" class="skiphit" role="option" data-hit="' + i + '" aria-selected="false"><span class="hitname">' + esc(hit.name) + '</span><span class="hitmeta">' + esc(hit.line2 || '') + '</span></button>').join('');
+    const preview = document.getElementById('skipPreview');
+    if (preview) preview.hidden = true;
+    box.hidden = false;
+    box.innerHTML = hits.map((hit, i) => hitCardHtml(hit, i, 'data-hit')).join('');
+  }
+  let previewMap = null;
+  let previewHit = null;
+  function previewSkipHit(hit) {
+    if (!hit) return;
+    previewHit = hit;
+    const box = document.getElementById('skipResults');
+    const preview = document.getElementById('skipPreview');
+    const text = document.getElementById('skipPreviewText');
+    if (box) box.hidden = true;
+    if (preview) preview.hidden = false;
+    if (text) text.innerHTML = '<div class="hitname">' + esc(hit.name) + '</div><div class="hitaddr">' + esc(hitAddressText(hit)) + '</div><div class="hitdist">' + esc(hit.distance || '') + '</div>';
+    const mapEl = document.getElementById('skipPreviewMap');
+    if (!mapEl || !hasCoords(hit.lat, hit.lng)) return;
+    if (!previewMap) {
+      previewMap = createDetourMap(mapEl, { center: [hit.lng, hit.lat], zoom: 16, attributionControl: false });
+    } else {
+      previewMap.jumpTo({ center: [hit.lng, hit.lat], zoom: 16 });
+      previewMap.resize();
+    }
+    setTimeout(() => { if (previewMap) previewMap.resize(); }, 40);
+  }
+  function confirmPreviewHit() {
+    const picker = document.getElementById('skipPicker');
+    const hit = previewHit;
+    if (!hit || !picker) return;
+    if (picker._mode === 'add') {
+      closeSkipPicker();
+      placeExtraStop(picker._addDay, { name: hit.name, address: hitAddressText(hit), lat: hit.lat, lng: hit.lng });
+      return;
+    }
+    chooseSkipHit(picker._skipId, hit, picker._onChange);
   }
   function chooseSkipHit(id, hit, onChange) {
     const rec = readSkip(id) || { reason: 'Changed route to other pin', note: '' };
@@ -4395,31 +4486,56 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const out = [];
     if (key) {
       try {
-        const data = await readJson('https://api.tomtom.com/search/2/search/' + encodeURIComponent(q) + '.json?key=' + encodeURIComponent(key) + '&typeahead=true&countrySet=US&limit=6&topLeft=36.50,-106.65&btmRight=25.84,-93.51' + bias);
+        const point = origin && origin.point;
+        const tomtomBias = point ? '&lat=' + encodeURIComponent(point.lat) + '&lon=' + encodeURIComponent(point.lng) + '&radius=40000' : '';
+        const data = await readJson('https://api.tomtom.com/search/2/search/' + encodeURIComponent(q) + '.json?key=' + encodeURIComponent(key) + '&typeahead=true' + tomtomBias + '&countrySet=US&limit=10');
         (data.results || []).forEach(r => {
           const lat = r.position && r.position.lat;
           const lng = r.position && r.position.lon;
           if (!inTexasBox(lat, lng)) return;
           const addr = r.address || {};
-          const line2 = [addr.municipalitySubdivision || addr.municipality, addr.countrySubdivision, addr.postalCode, milesFrom(origin && origin.point, lat, lng)].filter(Boolean).join(', ');
-          out.push({ name: (r.poi && r.poi.name) || addr.freeformAddress || addr.streetName || q, line2: line2, lat: lat, lng: lng, kind: 'geo' });
+          const street = [addr.streetNumber, addr.streetName].filter(Boolean).join(' ');
+          const city = addr.municipality || addr.municipalitySubdivision || '';
+          const address = addr.freeformAddress || [street, city, addr.countrySubdivision, addr.postalCode].filter(Boolean).join(', ');
+          out.push({
+            name: (r.poi && r.poi.name) || addr.freeformAddress || addr.streetName || q,
+            address: street ? address : '',
+            city: city,
+            postcode: addr.postalCode || '',
+            distance: milesFrom(origin && origin.point, lat, lng),
+            line2: address,
+            lat: lat,
+            lng: lng,
+            kind: 'geo'
+          });
         });
-        return out;
+        return out.slice(0, 10);
       } catch (e) {
         if (e && e.name === 'AbortError') throw e;
       }
     }
-    const photon = await readJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=6&bbox=-106.65,25.84,-93.51,36.50' + bias);
+    const photonBias = origin && origin.point ? '&lat=' + encodeURIComponent(origin.point.lat) + '&lon=' + encodeURIComponent(origin.point.lng) : '';
+    const photon = await readJson('https://photon.komoot.io/api/?q=' + encodeURIComponent(q) + '&limit=10&bbox=-106.65,25.84,-93.51,36.50' + photonBias);
     (photon.features || []).forEach(f => {
       const lng = f.geometry && f.geometry.coordinates && f.geometry.coordinates[0];
       const lat = f.geometry && f.geometry.coordinates && f.geometry.coordinates[1];
       if (!inTexasBox(lat, lng)) return;
       const p = f.properties || {};
       const street = [p.housenumber, p.street].filter(Boolean).join(' ');
-      const line2 = [p.district || p.city, p.state, p.postcode, milesFrom(origin && origin.point, lat, lng)].filter(Boolean).join(', ');
-      out.push({ name: p.name || street || q, line2: line2, lat: lat, lng: lng, kind: 'geo' });
+      const address = [street, p.city, p.state, p.postcode].filter(Boolean).join(', ');
+      out.push({
+        name: p.name || street || q,
+        address: street ? address : '',
+        city: p.city || '',
+        postcode: p.postcode || '',
+        distance: milesFrom(origin && origin.point, lat, lng),
+        line2: address,
+        lat: lat,
+        lng: lng,
+        kind: 'geo'
+      });
     });
-    return out;
+    return out.slice(0, 10);
   }
   async function runSkipSearch(id, q, onChange) {
     const box = document.getElementById('skipResults');
@@ -4430,14 +4546,15 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       showAnchorPicker(id, onChange);
       return;
     }
-    const local = anchorReplacementHits(id).concat(localReplacementHits(q, id));
+    const localOrigin = skipOrigin(id).point;
+    const local = dedupeHits(sortHitsByDistance(anchorReplacementHits(id), localOrigin).concat(sortHitsByDistance(localReplacementHits(q, id), localOrigin)));
     skipSearchHits = local;
     skipSearchIndex = local.length ? 0 : -1;
     renderSkipHits(local);
     const searching = document.getElementById('skipResults');
     if (searching) searching.insertAdjacentHTML('beforeend', '<div class="skipstatus"><span class="skipspin" aria-hidden="true"></span>Searching…</div>');
     document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
-      btn.addEventListener('click', () => chooseSkipHit(id, skipSearchHits[Number(btn.dataset.hit)], onChange));
+      btn.addEventListener('click', () => previewSkipHit(skipSearchHits[Number(btn.dataset.hit)]));
     });
     if (skipSearchAbort) skipSearchAbort.abort();
     skipSearchAbort = new AbortController();
@@ -4446,11 +4563,12 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     try {
       const geo = await geocodeTexas(q, origin, skipSearchAbort.signal);
       if (seq !== skipSearchSeq || !document.getElementById('skipResults')) return;
-      skipSearchHits = dedupeHits(anchorReplacementHits(id).concat(localReplacementHits(q, id)).concat(geo));
+      const originPoint = origin && origin.point;
+      skipSearchHits = dedupeHits(sortHitsByDistance(anchorReplacementHits(id), originPoint).concat(sortHitsByDistance(localReplacementHits(q, id), originPoint)).concat(sortHitsByDistance(geo, originPoint)));
       skipSearchIndex = skipSearchHits.length ? 0 : -1;
       renderSkipHits(skipSearchHits);
       document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
-        btn.addEventListener('click', () => chooseSkipHit(id, skipSearchHits[Number(btn.dataset.hit)], onChange));
+        btn.addEventListener('click', () => previewSkipHit(skipSearchHits[Number(btn.dataset.hit)]));
       });
       paintSkipActive();
     } catch (e) {
@@ -4459,7 +4577,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (local.length) {
         renderSkipHits(local);
         document.querySelectorAll('#skipResults [data-hit]').forEach(btn => {
-          btn.addEventListener('click', () => chooseSkipHit(id, skipSearchHits[Number(btn.dataset.hit)], onChange));
+          btn.addEventListener('click', () => previewSkipHit(skipSearchHits[Number(btn.dataset.hit)]));
         });
       } else renderSkipHits([], 'error');
     }
@@ -6447,35 +6565,89 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       '<div class="muted small">Adds a stop to ' + esc(day.label) + ' only.</div>' +
       '<div class="skipsearch"><input id="addStopSearch" type="search" maxlength="80" placeholder="address or business name" autocomplete="off"></div>' +
       '<div class="skipresults" id="addStopResults"></div>' +
+      '<div id="addStopPreview" hidden><div id="addStopPreviewMap" role="application" aria-label="location preview map"></div><div id="addStopPreviewText"></div><button class="btn primary" type="button" id="btnUseAddStop">Use This Location</button><button class="btn" type="button" id="btnBackAddStop">Back to results</button></div>' +
       '<button class="btn" type="button" id="btnDropStop">Drop pin on map</button>');
     const input = body.querySelector('#addStopSearch');
     const results = body.querySelector('#addStopResults');
     let timer = 0;
-    let hits = anchorReplacementHits('').concat([]);
-    function paint(list) {
-      hits = list;
-      results.innerHTML = list.map((hit, i) => '<button type="button" class="skiphit" data-addhit="' + i + '"><span class="hitname">' + esc(hit.name) + '</span><span class="hitmeta">' + esc(hit.line2 || '') + '</span></button>').join('') || '<div class="skipstatus">No matches found</div>';
-      results.querySelectorAll('[data-addhit]').forEach(btn => btn.addEventListener('click', () => {
-        const hit = hits[Number(btn.dataset.addhit)];
-        closeSheet();
-        placeExtraStop(day, { name: hit.name, address: hit.line2 || hit.name, lat: hit.lat, lng: hit.lng });
-      }));
+    let seq = 0;
+    let abort = null;
+    let hits = [];
+    let pending = null;
+    let previewMapAdd = null;
+    function mapOrigin() {
+      const cam = window.__detourMap && window.__detourMap.camera ? window.__detourMap.camera() : null;
+      if (!cam || !cam.center) return { point: null, sendBias: false };
+      return { point: { lat: cam.center.lat, lng: cam.center.lng }, sendBias: true };
+    }
+    function paint(list, status) {
+      hits = list || [];
+      const preview = body.querySelector('#addStopPreview');
+      if (preview) preview.hidden = true;
+      results.hidden = false;
+      if (status === 'searching') {
+        results.innerHTML = '<div class="skipstatus"><span class="skipspin" aria-hidden="true"></span>Searching…</div>';
+        return;
+      }
+      if (status === 'error') {
+        results.innerHTML = '<div class="skipstatus">Search unavailable — try again</div>';
+        return;
+      }
+      results.innerHTML = hits.length ? hits.map((hit, i) => hitCardHtml(hit, i, 'data-addhit')).join('') : '<div class="skipstatus">No matches found</div>';
+      results.querySelectorAll('[data-addhit]').forEach(btn => btn.addEventListener('click', () => showAddPreview(hits[Number(btn.dataset.addhit)])));
+    }
+    function showAddPreview(hit) {
+      if (!hit) return;
+      pending = hit;
+      results.hidden = true;
+      const preview = body.querySelector('#addStopPreview');
+      preview.hidden = false;
+      body.querySelector('#addStopPreviewText').innerHTML = '<div class="hitname">' + esc(hit.name) + '</div><div class="hitaddr">' + esc(hitAddressText(hit)) + '</div><div class="hitdist">' + esc(hit.distance || '') + '</div>';
+      const mapEl = body.querySelector('#addStopPreviewMap');
+      mapEl.style.height = '180px';
+      if (!previewMapAdd) previewMapAdd = createDetourMap(mapEl, { center: [hit.lng, hit.lat], zoom: 16, attributionControl: false });
+      else previewMapAdd.jumpTo({ center: [hit.lng, hit.lat], zoom: 16 });
+      setTimeout(() => { if (previewMapAdd) previewMapAdd.resize(); }, 40);
     }
     paint(anchorReplacementHits(''));
+    input.addEventListener('keydown', ev => {
+      if (ev.key !== 'Enter') return;
+      ev.preventDefault();
+      if (hits[0]) showAddPreview(hits[0]);
+    });
     input.addEventListener('input', () => {
       clearTimeout(timer);
       const q = input.value.trim();
       if (q.length < 2) { paint(anchorReplacementHits('')); return; }
       timer = setTimeout(async () => {
-        const local = anchorReplacementHits('').concat(localReplacementHits(q, ''));
+        const origin = mapOrigin();
+        const local = dedupeHits(sortHitsByDistance(anchorReplacementHits('').concat(localReplacementHits(q, '')), origin.point));
         paint(local);
+        results.insertAdjacentHTML('beforeend', '<div class="skipstatus"><span class="skipspin" aria-hidden="true"></span>Searching…</div>');
+        if (abort) abort.abort();
+        abort = new AbortController();
+        const mine = ++seq;
         try {
-          const geo = await geocodeTexas(q, null, undefined);
-          paint(dedupeHits(local.concat(geo)));
+          const geo = await geocodeTexas(q, origin, abort.signal);
+          if (mine !== seq) return;
+          paint(dedupeHits(local.concat(sortHitsByDistance(geo, origin.point))));
         } catch (e) {
-          if (!local.length) results.innerHTML = '<div class="skipstatus">Search unavailable — try again</div>';
+          if (e && e.name === 'AbortError') return;
+          if (mine !== seq) return;
+          if (!local.length) paint([], 'error');
+          else paint(local);
         }
       }, 280);
+    });
+    body.querySelector('#btnUseAddStop').addEventListener('click', () => {
+      if (!pending) return;
+      closeSheet();
+      placeExtraStop(day, { name: pending.name, address: hitAddressText(pending), lat: pending.lat, lng: pending.lng });
+    });
+    body.querySelector('#btnBackAddStop').addEventListener('click', () => {
+      body.querySelector('#addStopPreview').hidden = true;
+      results.hidden = false;
+      pending = null;
     });
     body.querySelector('#btnDropStop').addEventListener('click', () => {
       closeSheet();

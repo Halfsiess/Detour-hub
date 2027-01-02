@@ -2055,6 +2055,71 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   const isNum = v => typeof v === 'number' && isFinite(v);
   const hasCoords = (lat, lng) => isNum(lat) && isNum(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
   const fmt = (lat, lng) => hasCoords(lat, lng) ? (Number(lat).toFixed(6).replace(/0+$/, '').replace(/\.$/, '') + ', ' + Number(lng).toFixed(6).replace(/0+$/, '').replace(/\.$/, '')) : '';
+  const fmt5 = (lat, lng) => hasCoords(lat, lng) ? (Number(lat).toFixed(5) + ', ' + Number(lng).toFixed(5)) : '';
+  function savedAddressText(address) {
+    const text = String(address || '').trim();
+    if (!text || text === 'Looking up address…' || text === 'Address not found') return text;
+    if (/^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(text)) return '';
+    return text;
+  }
+  function pinLocationHtml(address, lat, lng) {
+    const line = savedAddressText(address) || 'Address not found';
+    return '<div class="addr' + (line === 'Address not found' || line === 'Looking up address…' ? ' muted' : '') + '">' + esc(line) + '</div>' +
+      '<div class="coords muted small">' + esc(fmt5(lat, lng)) + '</div>';
+  }
+  function pinCopyText(address, lat, lng) {
+    const line = savedAddressText(address) || 'Address not found';
+    return line + ' (' + fmt5(lat, lng) + ')';
+  }
+  async function reverseGeocodeAddress(lat, lng) {
+    const key = (store.get('detour.traffic.tomtom') || '').trim();
+    async function readJson(url) {
+      const res = await fetch(url, { headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('reverse failed');
+      return res.json();
+    }
+    if (key) {
+      try {
+        const data = await readJson('https://api.tomtom.com/search/2/reverseGeocode/' + encodeURIComponent(lat + ',' + lng) + '.json?key=' + encodeURIComponent(key));
+        const addr = data.addresses && data.addresses[0] && data.addresses[0].address;
+        const text = addr && (addr.freeformAddress || [addr.streetNumber, addr.streetName, addr.municipality, addr.countrySubdivision, addr.postalCode].filter(Boolean).join(', '));
+        if (text) return text;
+      } catch (e) {}
+    }
+    const photon = await readJson('https://photon.komoot.io/reverse?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lng));
+    const p = photon.features && photon.features[0] && photon.features[0].properties;
+    if (!p) return '';
+    const street = [p.housenumber, p.street].filter(Boolean).join(' ');
+    return [street, p.city, [p.state, p.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+  }
+  function fillPinAddress(kind, id, lat, lng, current) {
+    if (savedAddressText(current) && current !== 'Address not found') return;
+    const slot = document.getElementById('pinAddressLine');
+    if (slot) slot.textContent = 'Looking up address…';
+    reverseGeocodeAddress(lat, lng).then(text => {
+      const address = text || 'Address not found';
+      if (kind === 'custom') {
+        const rows = readCustomPins();
+        const pin = rows.find(p => p.id === id);
+        if (pin) { pin.address = address; writeCustomPins(rows); }
+      } else if (kind === 'extra') {
+        const day = ROUTE_LEGS.find(d => d.date === id.date);
+        if (day) {
+          const rows = readExtraStops(day);
+          const row = rows.find(r => r.n === id.n);
+          if (row) { row.address = address; writeExtraStops(day, rows); applyExtraStops(day); }
+        }
+      }
+      const live = document.getElementById('pinAddressLine');
+      if (live) {
+        live.textContent = address;
+        live.classList.toggle('muted', address === 'Address not found');
+      }
+    }).catch(() => {
+      const live = document.getElementById('pinAddressLine');
+      if (live) { live.textContent = 'Address not found'; live.classList.add('muted'); }
+    });
+  }
   const realUrl = u => typeof u === 'string' && /^https?:\/\/[^\s]+$/i.test(u.trim());
 
   function localDateStr() {
@@ -2124,6 +2189,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         else if (mapView.sync) mapView.sync();
         if (typeof renderCompare === 'function') renderCompare();
         if (typeof renderStats === 'function') renderStats();
+        if (typeof refreshStopLog === 'function') refreshStopLog();
         if (reopen) reopen();
       });
     });
@@ -2654,6 +2720,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const value = area.value;
       if (value) store.set(noteStorageKey(id), value);
       else store.del(noteStorageKey(id));
+      if (typeof refreshStopLog === 'function') refreshStopLog();
       if (saved) {
         saved.hidden = false;
         clearTimeout(saved._hide);
@@ -2746,6 +2813,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       const value = area.value;
       if (value) store.set(commentKey(pinId), value);
       else store.del(commentKey(pinId));
+      if (typeof refreshStopLog === 'function') refreshStopLog();
       if (saved) {
         saved.hidden = false;
         clearTimeout(saved._hide);
@@ -3941,6 +4009,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       store.del(DONE_KEY(day.date, s.n));
       store.del(LEGACY_DONE_KEY(day.date, s.n));
     }
+    if (typeof refreshStopLog === 'function') refreshStopLog();
   }
   function migratePinScope() {
     if (store.get('detour.pinScopeMigrated') === '2') return;
@@ -4058,6 +4127,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     delete skipCache[id];
     store.del(skipKey(id));
     if (String(id).indexOf('stop:') === 0) store.del(legacySkipKey(id));
+    if (typeof refreshStopLog === 'function') refreshStopLog();
   }
   function stopSkipped(day, s) { return !!readSkip(routeStopId(day, s)); }
   function replacementStillThere(id) {
@@ -4224,6 +4294,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     }
     if (String(id).indexOf('custom:') === 0) store.del('detourCustomDone:' + String(id).slice(7));
     writeSkip(id, { reason: reason, note: String(note || '').slice(0, 80), skippedAt: localDateStr(), redirectedToPinId: redirectedToPinId || '' });
+    if (typeof refreshStopLog === 'function') refreshStopLog();
   }
   function fuzzyTextMatch(blob, q) {
     blob = String(blob || '').toLowerCase();
@@ -4466,7 +4537,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     if (hit.kind === 'local') {
       applySkip(id, rec.reason || 'Changed route to other pin', rec.note || '', hit.id);
     } else {
-      const pin = { id: 'p' + Date.now().toString(36), name: String(hit.name || 'Replacement').slice(0, 80), lat: hit.lat, lng: hit.lng };
+      const pin = { id: 'p' + Date.now().toString(36), name: String(hit.name || 'Replacement').slice(0, 80), address: hitAddressText(hit), lat: hit.lat, lng: hit.lng };
       const rows = readCustomPins();
       rows.push(pin);
       writeCustomPins(rows);
@@ -4522,7 +4593,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       if (!inTexasBox(lat, lng)) return;
       const p = f.properties || {};
       const street = [p.housenumber, p.street].filter(Boolean).join(' ');
-      const address = [street, p.city, p.state, p.postcode].filter(Boolean).join(', ');
+      const address = [street, p.city, [p.state, p.postcode].filter(Boolean).join(' ')].filter(Boolean).join(', ');
       out.push({
         name: p.name || street || q,
         address: street ? address : '',
@@ -4590,9 +4661,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     const body = showMapSheet(
       '<div class="routecard"><h2 id="sheetTitle">' + esc(pin.name) + '</h2>' +
       '<div class="meta"><span class="picktag route">Personal</span><span class="skipbadge">personal pin</span></div>' +
-      '<div class="kv"><div class="k">location</div><div class="coords muted small">' + esc(fmt(pin.lat, pin.lng)) + '</div></div>' +
+      '<div class="kv"><div class="k">location</div><div id="pinAddressLine" class="addr">' + esc(savedAddressText(pin.address) || 'Looking up address…') + '</div><div class="coords muted small">' + esc(fmt5(pin.lat, pin.lng)) + '</div></div>' +
       notesMarkup() + gradeMarkup() +
       '<label class="done donebox"><input type="checkbox" id="routeCardDone"' + (done ? ' checked' : '') + '> Done</label>' +
+      '<button type="button" class="btn" id="btnCopyCustom">Copy</button>' +
       '<button type="button" class="btn" id="btnDeleteCustom">Delete personal pin</button></div>');
     bindNotes(id);
     bindTripComments(id);
@@ -4601,6 +4673,10 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       else store.del('detourCustomDone:' + pin.id);
       if (mapView.sync) mapView.sync();
       openCustomPin(pin.id);
+    });
+    body.querySelector('#btnCopyCustom').addEventListener('click', () => {
+      const live = document.getElementById('pinAddressLine');
+      copyWithFeedback(pinCopyText(live ? live.textContent : pin.address, pin.lat, pin.lng), 'copied pin');
     });
     body.querySelector('#btnDeleteCustom').addEventListener('click', () => {
       writeCustomPins(readCustomPins().filter(p => p.id !== pin.id));
@@ -4616,6 +4692,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     paintSkipLinks(id);
     if (mapView.flyTo) mapView.flyTo(pin.lng, pin.lat);
     syncMiniMap({ lat: pin.lat, lng: pin.lng, kind: 'personal', label: 'P', done: done });
+    fillPinAddress('custom', pin.id, pin.lat, pin.lng, pin.address);
   }
   function showMapSheet(html) {
     sheetId = null;
@@ -4681,8 +4758,8 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
         ? '<a class="btn primary" target="_blank" rel="noopener noreferrer" href="' + esc('https://www.google.com/maps/search/?api=1&query=' + mapsQuery(v)) + '">Open Pin</a>'
         : '<button class="btn primary" type="button" id="routeCardMissing">Open Pin</button>';
     } else {
-      place = (s.address && s.address !== s.label ? '<div class="addr">' + esc(s.address) + '</div>' : '') +
-        '<div class="coords muted small">' + esc(fmt(s.lat, s.lng)) + '</div>';
+      place = (s.extra ? '<div id="pinAddressLine" class="addr">' + esc(savedAddressText(s.address) || 'Looking up address…') + '</div>' : (s.address && s.address !== s.label ? '<div class="addr">' + esc(s.address) + '</div>' : '')) +
+        '<div class="coords muted small">' + esc(s.extra ? fmt5(s.lat, s.lng) : fmt(s.lat, s.lng)) + '</div>';
       pin = hasCoords(s.lat, s.lng)
         ? '<a class="btn primary" target="_blank" rel="noopener noreferrer" href="' + esc(mapsPin(s.lat, s.lng)) + '">Open Pin</a>'
         : '<button class="btn primary" type="button" disabled>Open Pin</button>';
@@ -4704,7 +4781,11 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       '<label class="closeafter"><input type="checkbox" id="closeAfterDone"' + (store.get(CLOSE_AFTER_DONE_KEY) === '1' ? ' checked' : '') + '> Close after Done</label></div>');
     const del = body.querySelector('#routeCardDelete');
     if (del) del.addEventListener('click', () => { deleteExtraStop(day, s.n); closeSheet(); });
-    body.querySelector('#routeCardCopy').addEventListener('click', () => copyStop(s));
+    body.querySelector('#routeCardCopy').addEventListener('click', () => {
+      if (s.extra) copyWithFeedback(pinCopyText(s.address, s.lat, s.lng), 'copied stop ' + s.n);
+      else copyStop(s);
+    });
+    if (s.extra) fillPinAddress('extra', { date: day.date, n: s.n }, s.lat, s.lng, s.address);
     const missing = body.querySelector('#routeCardMissing');
     if (missing) missing.addEventListener('click', () => { closeSheet(); showTab('route'); promptAnchors(); });
     const back = body.querySelector('#routeCardBack');
@@ -5565,7 +5646,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
 
     map.on('click', ev => {
       if (extraDropDay) {
-        placeExtraStop(extraDropDay, { name: 'Dropped pin', address: fmt(ev.lngLat.lat, ev.lngLat.lng), lat: ev.lngLat.lat, lng: ev.lngLat.lng });
+        placeExtraStop(extraDropDay, { name: 'Dropped pin', address: '', lat: ev.lngLat.lat, lng: ev.lngLat.lng });
         extraDropDay = null;
         return;
       }
@@ -6512,7 +6593,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
       leg.stops.push({
         n: row.n,
         label: row.label || row.address || 'extra stop',
-        address: row.address || row.label || '',
+        address: row.address || '',
         lat: row.lat,
         lng: row.lng,
         note: 'extra stop',
@@ -6533,12 +6614,13 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     applyExtraStops(day);
     const rows = readExtraStops(day);
     const n = nextStopNumber(day);
-    rows.push({ n: n, label: String(hit.name || hit.address || 'extra stop').slice(0, 80), address: String(hit.address || hit.line2 || hit.name || '').slice(0, 160), lat: Number(hit.lat), lng: Number(hit.lng) });
+    rows.push({ n: n, label: String(hit.name || hit.address || 'extra stop').slice(0, 80), address: String(hit.address || '').slice(0, 160), lat: Number(hit.lat), lng: Number(hit.lng) });
     writeExtraStops(day, rows);
     applyExtraStops(day);
     currentDay = day.date;
     renderDaybar(); renderDay();
     if (mapView.sync) mapView.sync();
+    refreshStopLog();
     toast('added stop #' + n);
   }
   function deleteExtraStop(day, n) {
@@ -6552,6 +6634,7 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
     applyExtraStops(day);
     renderDay();
     if (mapView.sync) mapView.sync();
+    refreshStopLog();
     toast('extra stop deleted');
   }
   function addStopDay() {
@@ -6677,14 +6760,19 @@ const GEO_DATA = {"roads":{"I-10":[[[-96.7457,29.6997],[-96.8117,29.6928],[-96.9
   function stopLogDay() {
     return mapSelectedDay();
   }
-  function stopLogStatus(day, s) {
+  function getStopStatus(day, s) {
     const rec = readSkip(routeStopId(day, s));
-    if (rec && rec.redirectedToPinId) return 'Replaced';
-    if (rec) return 'Skipped · N/A';
+    let status = 'Pending';
+    if (rec && rec.redirectedToPinId) status = 'Replaced → ' + pinName(rec.redirectedToPinId);
+    else if (rec) status = 'Skipped · N/A';
+    else if (stopDone(day, s)) status = 'Done';
     const retest = s.case_id ? readPinRetest(s.case_id) : null;
-    if (retest) return retest.result === 'passed' ? 'Passed' : 'Still Fails';
-    if (stopDone(day, s)) return 'Done';
-    return 'Pending';
+    if (retest) status += ' · ' + (retest.result === 'passed' ? 'Passed (Handled)' : 'Still Fails');
+    return status;
+  }
+  function stopLogStatus(day, s) { return getStopStatus(day, s); }
+  function refreshStopLog() {
+    if (typeof stopLogOpen === 'function' && stopLogOpen()) renderStopLog();
   }
   function renderStopLog() {
     const box = document.getElementById('stopLogRows');
